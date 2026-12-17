@@ -13,281 +13,33 @@
 <meta name="apple-mobile-web-app-title" content="Conteo Frutos">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#F8F1F5; --paper:#FFFFFF; --ink:#2B2230; --muted:#7A6B76;
-  --green:#9C1866; --green-dark:#3B0F30; --cherry:#C2185B; --cherry-lt:#E0479A;
-  --gold:#B8862F; --border:#EAD9E4; --ok:#4C7A47;
-  --c-conf:#2E7D32; --c-semi:#B8862F; --c-palu:#C0504A; --c-pamp:#5C6BC0;
-}
-*{box-sizing:border-box;}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px 60px;}
-header.top{background:var(--green-dark);color:#F3EFE2;padding:22px 20px 18px;}
-header.top .inner{max-width:1080px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
-header.top h1{font-family:'Fraunces',serif;font-weight:700;font-size:26px;margin:0;}
-nav.tabs{display:flex;gap:2px;background:var(--paper);border-bottom:2px solid var(--border);position:sticky;top:0;z-index:10;}
-nav.tabs button{flex:1;min-width:110px;padding:14px 8px;border:none;background:transparent;font-family:'Inter',sans-serif;font-weight:600;font-size:13.5px;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;}
-nav.tabs button.active{color:var(--cherry);border-bottom-color:var(--cherry);}
-section.view{display:none;padding-top:22px;}
-section.view.active{display:block;}
-.card{background:var(--paper);border:1px solid var(--border);border-radius:10px;padding:22px 24px;margin-bottom:20px;}
-.card h2{font-family:'Fraunces',serif;font-size:20px;margin:0 0 4px;color:var(--green-dark);}
-.card .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px;line-height:1.5;}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;}
-label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.4px;}
-input,select{width:100%;padding:9px 10px;border:1.5px solid var(--border);border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:14px;background:#FCFAF4;color:var(--ink);}
-input:focus,select:focus{outline:none;border-color:var(--green);}
-input:disabled,select:disabled{opacity:.6;}
-.field{margin-bottom:14px;}
-.actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
-button.btn{padding:10px 18px;border-radius:6px;border:none;font-weight:600;font-size:13.5px;cursor:pointer;font-family:'Inter',sans-serif;}
-.btn-primary{background:var(--cherry);color:#fff;}
-.btn-primary:hover{background:var(--cherry-lt);}
-.btn-secondary{background:var(--bg);border:1.5px solid var(--border)!important;color:var(--ink);}
-.btn-danger{background:transparent;color:var(--cherry);border:1px solid var(--cherry)!important;}
-.btn-sm{padding:6px 12px;font-size:12px;}
-table{width:100%;border-collapse:collapse;font-size:13.5px;}
-th{text-align:left;padding:9px 10px;background:var(--bg);color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid var(--border);}
-td{padding:9px 10px;border-bottom:1px solid var(--border);font-family:'IBM Plex Mono',monospace;}
-td.txt{font-family:'Inter',sans-serif;}
-.empty{text-align:center;padding:30px 10px;color:var(--muted);font-size:14px;}
-.note-box{background:#F3E6D6;border-left:3px solid var(--gold);padding:12px 16px;border-radius:0 6px 6px 0;font-size:13px;color:#5a4620;line-height:1.55;margin-bottom:16px;}
-.suggest-box{background:#F6E3F0;border:1px dashed var(--green);border-radius:8px;padding:12px 16px;margin-top:4px;font-size:13px;color:var(--green-dark);line-height:1.5;}
-.suggest-box:empty{display:none;}
-.filter-row{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:flex-end;}
-.filter-row select{max-width:220px;}
-.icon-edit{cursor:pointer;color:var(--green);font-size:12px;text-decoration:underline;background:none;border:none;font-family:inherit;}
-.icon-del{cursor:pointer;color:var(--cherry);font-size:12px;text-decoration:underline;background:none;border:none;font-family:inherit;margin-left:8px;}
-.scroll-x{overflow-x:auto;-webkit-overflow-scrolling:touch;}
-footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:30px 0 10px;}
-
-/* especies */
-.especie-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;}
-.especie-btn{border:2px solid var(--border);background:#fff;border-radius:10px;padding:14px 6px;cursor:pointer;font-family:'Inter',sans-serif;font-weight:700;font-size:13.5px;color:var(--ink);text-align:center;}
-.especie-btn .ico{display:block;font-size:28px;margin-bottom:4px;}
-.especie-btn.active{border-color:var(--cherry);background:#FDEEF5;color:var(--cherry);}
-.especie-btn:disabled{cursor:not-allowed;opacity:.5;}
-.chip-esp{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;background:#FDEEF5;color:var(--cherry);font-family:'Inter',sans-serif;white-space:nowrap;}
-
-/* login */
-#loginScreen,#userMgmtScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(59,15,48,.94);padding:20px;z-index:9000;}
-.login-card{position:relative;background:var(--paper);border-radius:12px;padding:30px 28px;max-width:380px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.25);max-height:90vh;overflow-y:auto;}
-.login-card h1{font-family:'Fraunces',serif;font-size:23px;margin:0 0 4px;color:var(--green-dark);}
-.login-card .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px;line-height:1.5;}
-.login-card label{margin-top:10px;}
-.modal-close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:22px;color:var(--muted);cursor:pointer;}
-.login-swap{font-size:12px;color:var(--muted);text-align:center;margin-top:14px;}
-.login-swap a{color:var(--cherry);text-decoration:underline;cursor:pointer;}
-.logo-img{display:block;max-width:200px;height:auto;margin:0 auto 14px;}
-.user-badge{display:flex;align-items:center;gap:8px;font-size:13px;color:#E3C3D6;flex-wrap:wrap;}
-.user-badge button{background:none;border:1px solid #5A2350;color:#E8E4D4;font-size:11.5px;padding:4px 10px;border-radius:20px;cursor:pointer;}
-.conn-badge{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:20px;}
-.conn-online{background:#1F3D1A;color:#8FD19E;}
-.conn-offline{background:#4A1010;color:#F3A6A6;}
-.user-list-item{padding:8px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;font-size:13px;}
-
-/* wizard */
-.steps{display:flex;margin-bottom:20px;}
-.step-pill{flex:1;text-align:center;padding:10px 4px;border-bottom:3px solid var(--border);color:var(--muted);font-size:12.5px;font-weight:600;}
-.step-pill.active{color:var(--cherry);border-bottom-color:var(--cherry);}
-.step-pill.done{color:var(--ok);border-bottom-color:var(--ok);}
-.step-pill .n{display:inline-block;width:20px;height:20px;line-height:20px;border-radius:50%;background:var(--border);color:#fff;font-size:11px;margin-right:6px;}
-.step-pill.active .n{background:var(--cherry);}
-.step-pill.done .n{background:var(--ok);}
-.stepview{display:none;}
-.stepview.active{display:block;}
-.progress-bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin:8px 0 4px;}
-.progress-bar .fill{height:100%;background:var(--ok);transition:.3s;}
-.summary-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0 6px;}
-.summary-strip .box{background:var(--bg);border-radius:8px;padding:10px 12px;text-align:center;}
-.summary-strip .box .v{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:600;color:var(--green-dark);}
-.summary-strip .box .l{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-top:2px;}
-.summary-strip .box.big .v{font-size:34px;color:var(--cherry);}
-
-/* contador */
-.counter-line{display:flex;align-items:stretch;gap:8px;margin-bottom:10px;}
-.counter-line-label{flex:0 0 80px;display:flex;align-items:center;font-weight:700;font-size:14px;color:var(--cherry);}
-.counter-line-input{flex:1;min-width:0;font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:600;text-align:center;padding:12px;border:2px solid var(--cherry);border-radius:8px;background:#FEFAFC;}
-.counter-line-plus{flex:0 0 60px;background:var(--cherry);color:#fff;border:none;border-radius:8px;font-size:28px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;}
-.counter-line-plus:active,.cat-btn:active{filter:brightness(.85);}
-.uva-input{width:100%;font-family:'IBM Plex Mono',monospace;font-size:30px;font-weight:700;text-align:center;padding:14px;border:2px solid var(--cherry);border-radius:10px;background:#FEFAFC;margin-bottom:10px;}
-.cat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-.cat-btn{border:none;border-radius:10px;padding:14px 8px;color:#fff;font-weight:700;font-size:15px;cursor:pointer;font-family:'Inter',sans-serif;-webkit-tap-highlight-color:transparent;line-height:1.25;}
-.cat-btn small{display:block;font-weight:500;font-size:11px;opacity:.9;margin-top:2px;}
-.cat-btn.hint{outline:4px solid #FFD54F;outline-offset:2px;}
-.bg-frutos{background:var(--cherry);} .bg-conformados{background:var(--c-conf);} .bg-semiconformados{background:var(--c-semi);} .bg-paludos{background:var(--c-palu);} .bg-pampanos{background:var(--c-pamp);}
-.entrada-item{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:#FEFDFA;font-size:14px;}
-.entrada-item .tag-tipo{font-weight:700;font-size:11.5px;padding:2px 9px;border-radius:20px;color:#fff;margin-right:8px;}
-.entrada-item .hora{color:var(--muted);font-size:11.5px;margin-left:8px;font-family:'IBM Plex Mono',monospace;}
-.entrada-item .val{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:16px;}
-.dist-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--border);margin:8px 0 4px;}
-.dist-bar div{height:100%;}
-.varcard{border:1px solid var(--border);border-radius:8px;padding:14px 16px;background:#FEFDFA;}
-.varcard .vname{font-family:'Fraunces',serif;font-weight:600;font-size:16px;color:var(--green-dark);}
-.varcard .vmeta{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-top:10px;font-size:12px;color:var(--muted);}
-.varcard .vmeta span{display:block;font-family:'IBM Plex Mono',monospace;font-size:15px;color:var(--ink);font-weight:600;}
-
-@media(max-width:640px){
-  header.top{padding:14px;}
-  header.top h1{font-size:20px;}
-  .wrap{padding:0 12px 50px;}
-  .card{padding:16px 14px;}
-  nav.tabs{overflow-x:auto;scrollbar-width:none;}
-  nav.tabs button{flex:0 0 auto;min-width:auto;white-space:nowrap;padding:12px 14px;font-size:12.5px;}
-  input,select{font-size:16px;padding:10px;}
-  .btn{width:100%;}
-  .actions{flex-direction:column;}
-  .grid{grid-template-columns:1fr!important;}
-  .especie-picker{grid-template-columns:1fr 1fr;}
-  table{font-size:12px;}
-  th,td{padding:7px 6px;}
-}
-</style>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" onerror="window.__fbLoadFailed=true"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" onerror="window.__fbLoadFailed=true"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" onerror="window.__fbLoadFailed=true"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<script>
-  // Mismo proyecto Firebase que el Cuaderno de Dardos: mismas cuentas de usuario, colecciones nuevas.
-  window.__FIREBASE_OK__ = false;
-  let auth = null, db = null;
-  const firebaseConfig = {
-    apiKey: "AIzaSyA0UR5HNvM4VGYRZUQoRNM-KHpLu1qVS6M",
-    authDomain: "conteo-de-dardos.firebaseapp.com",
-    projectId: "conteo-de-dardos",
-    storageBucket: "conteo-de-dardos.firebasestorage.app",
-    messagingSenderId: "328695582370",
-    appId: "1:328695582370:web:ae667a5d985b6c3f8e11fb",
-    measurementId: "G-V31HWEDR2G"
-  };
-  if(window.__fbLoadFailed || typeof firebase === 'undefined'){
-    console.error('No se pudieron cargar los scripts de Firebase.');
-  } else {
-    try{
-      firebase.initializeApp(firebaseConfig);
-      auth = firebase.auth();
-      db = firebase.firestore();
-      db.enablePersistence({synchronizeTabs:true}).catch(err=>console.warn('Persistencia offline no disponible:', err.code));
-      window.__FIREBASE_OK__ = true;
-    }catch(e){ console.error('Error inicializando Firebase:', e); }
-  }
-</script>
+<link rel="stylesheet" href="estilos.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="comun.js"></script>
 </head>
 <body>
-
-<!-- LOGIN -->
-<div id="loginScreen" style="display:none;">
-  <div class="login-card">
-    <button class="modal-close" id="btnCerrarLogin" title="Cerrar">×</button>
-    <img src="logo-frutea.png" alt="Frutea" class="logo-img">
-    <h1>Conteo de Frutos</h1>
-    <div id="loginModoIngreso">
-      <p class="sub">Ingresa con la misma cuenta del Cuaderno de Dardos.</p>
-      <label>Correo electrónico</label>
-      <input type="email" id="loginUsuario" placeholder="Ej: juan@correo.com" autocomplete="username">
-      <label>Contraseña</label>
-      <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
-      <div class="actions"><button class="btn btn-primary" id="btnLogin" style="width:100%;">Ingresar →</button></div>
-      <p class="login-swap"><a href="#" id="linkOlvide">¿Olvidaste tu contraseña?</a></p>
-      <p class="login-swap">¿No tienes cuenta? <a href="#" id="linkCrear">Crea una</a>; quedará pendiente hasta que el administrador te dé acceso.</p>
-    </div>
-    <div id="loginModoCrear" style="display:none;">
-      <p class="sub">Tu cuenta quedará pendiente hasta que el administrador (cespinoza@frutea.cl) la autorice.</p>
-      <label>Correo electrónico</label>
-      <input type="email" id="crearUsuario" autocomplete="username">
-      <label>Contraseña</label>
-      <input type="password" id="crearPassword" autocomplete="new-password">
-      <label>Repetir contraseña</label>
-      <input type="password" id="crearPassword2" autocomplete="new-password">
-      <div class="actions"><button class="btn btn-primary" id="btnCrear" style="width:100%;">Crear cuenta →</button></div>
-      <p class="login-swap"><a href="#" id="linkVolverLogin">← Ya tengo cuenta</a></p>
-    </div>
-  </div>
-</div>
-
-<!-- GESTIÓN DE USUARIOS (admin) -->
-<div id="userMgmtScreen" style="display:none;">
-  <div class="login-card" style="max-width:460px;">
-    <button class="modal-close" id="btnCerrarMgmt" title="Cerrar">×</button>
-    <h1 style="font-size:20px;">Usuarios</h1>
-    <p class="sub">Son las mismas cuentas del Cuaderno de Dardos: activar o desactivar aquí afecta ambas apps.</p>
-    <div id="listaUsuarios"></div>
-  </div>
-</div>
 
 <header class="top">
   <div class="inner">
     <h1>🍇 Conteo de Frutos</h1>
     <span id="estadoConexion" class="conn-badge conn-online">🟢 En línea</span>
-    <div class="user-badge" id="authAnon"><button id="btnAbrirLogin">Iniciar sesión</button></div>
-    <div class="user-badge" id="authLogged" style="display:none;">
-      <span id="usuarioBadgeTxt">🧑‍🌾 —</span>
-      <button id="btnGestionUsuarios" style="display:none;">Usuarios</button>
-      <button id="btnCerrarSesion">Cerrar sesión</button>
-    </div>
+    <div class="who-bar"><span id="quienTxt">🧑‍🌾 —</span><button id="btnCambiarNombre">Cambiar nombre</button></div>
   </div>
 </header>
 
 <nav class="tabs">
-  <button data-view="v-inicio" class="active">Inicio</button>
-  <button data-view="v-cuarteles">Cuarteles</button>
-  <button data-view="v-conteo">Conteo en terreno</button>
-  <button data-view="v-historial">Historial</button>
+  <button data-view="v-conteo" class="active">Conteo en terreno</button>
+  <button data-view="v-mislabores">Mis labores</button>
+  <button data-view="v-resumen">Mi resumen</button>
 </nav>
 
 <div class="wrap">
-
-  <!-- INICIO -->
-  <section id="v-inicio" class="view active">
-    <div class="card">
-      <h2>Resumen de la temporada</h2>
-      <p class="sub">Promedio por planta y kg/ha estimado según los conteos guardados. En uva de mesa se muestra la distribución de racimos por conformación.</p>
-      <div class="filter-row">
-        <div class="field" style="margin:0;min-width:160px;"><label>Temporada</label><select id="iniTemporada"></select></div>
-        <div class="field" style="margin:0;min-width:160px;"><label>Especie</label><select id="iniEspecie"><option value="">Todas</option></select></div>
-      </div>
-      <div id="iniResumen"></div>
-    </div>
-  </section>
-
-  <!-- CUARTELES -->
-  <section id="v-cuarteles" class="view">
-    <div class="card">
-      <h2 id="cuartelFormTitle">Datos del cuartel</h2>
-      <p class="sub">Crea o edita cuarteles. Después los eliges en "Conteo en terreno".</p>
-      <div class="field" style="max-width:360px;"><label>Editar cuartel existente</label><select id="pickCuartel"><option value="">— Nuevo cuartel —</option></select></div>
-      <label>Especie</label>
-      <div class="especie-picker" id="c-especie-picker"></div>
-      <div class="grid">
-        <div class="field"><label>Productor / Campo</label><input type="text" id="c-productor" placeholder="Ej: Fundo El Parrón"></div>
-        <div class="field"><label>Zona</label><input type="text" id="c-zona" placeholder="Ej: Rengo, San Fernando"></div>
-        <div class="field"><label>Variedad</label><input type="text" id="c-variedad" list="dl-variedades-c" placeholder="Elige o escribe"><datalist id="dl-variedades-c"></datalist></div>
-        <div class="field"><label>Nombre del cuartel</label><input type="text" id="c-nombre" placeholder="Ej: Cuartel 4"></div>
-        <div class="field"><label>Año de plantación</label><input type="number" id="c-anioplant" placeholder="2018"></div>
-        <div class="field"><label>Hectáreas</label><input type="number" step="0.01" id="c-hectareas" placeholder="1.0"></div>
-        <div class="field"><label>Dist. entre hileras (m)</label><input type="number" step="0.1" id="c-disthilera"></div>
-        <div class="field"><label>Dist. entre plantas (m)</label><input type="number" step="0.1" id="c-distplanta"></div>
-        <div class="field"><label>Densidad (pl/ha) — opcional</label><input type="number" id="c-densidadmanual" placeholder="Se calcula sola"></div>
-      </div>
-      <div id="c-sugerencia" class="suggest-box"></div>
-      <div class="actions">
-        <button class="btn btn-primary" id="btnGuardarCuartel">Guardar cuartel</button>
-        <button class="btn btn-secondary" id="btnLimpiarCuartel">Limpiar / nuevo</button>
-      </div>
-    </div>
-    <div class="card">
-      <h2>Cuarteles guardados</h2>
-      <div class="filter-row">
-        <select id="cuFiltroEsp"><option value="">Todas las especies</option></select>
-        <select id="cuFiltroProd"><option value="">Todos los productores</option></select>
-      </div>
-      <div id="listaCuarteles" class="scroll-x"></div>
-    </div>
-  </section>
+  <div id="bannerConexion" class="note-box" style="display:none;margin-top:16px;"></div>
 
   <!-- CONTEO EN TERRENO -->
-  <section id="v-conteo" class="view">
+  <section id="v-conteo" class="view active">
     <div class="card">
       <div class="steps">
         <div class="step-pill active" data-cstep="1"><span class="n">1</span>Campo</div>
@@ -298,14 +50,15 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:30px 0 1
 
       <!-- PASO 1 -->
       <div class="stepview active" id="cstep-1">
+        <div class="note-box" id="avisoEdicion" style="display:none;"></div>
         <h2>Especie y cuartel</h2>
-        <p class="sub">Elige la especie y el cuartel. Si el cuartel no existe, créalo en la pestaña "Cuarteles".</p>
+        <p class="sub">Elige la especie y el cuartel. Si el cuartel no aparece, pídele al administrador que lo cree.</p>
         <div class="especie-picker" id="lc-especie-picker"></div>
         <div class="grid">
           <div class="field"><label>Cuartel</label><select id="pickCuartelConteo"><option value="">— Elige especie primero —</option></select></div>
           <div class="field"><label>Fecha del conteo</label><input type="date" id="lc-fecha"></div>
           <div class="field"><label>Temporada</label><input type="text" id="lc-temporada" placeholder="2026-2027"></div>
-          <div class="field"><label>Responsable</label><input type="text" id="lc-responsable"></div>
+          <div class="field"><label>Responsable</label><input type="text" id="lc-responsable" placeholder="Tu nombre"></div>
         </div>
         <div id="lc-sugerencia" class="suggest-box"></div>
         <div class="actions"><button class="btn btn-primary" id="btnPaso1">Continuar →</button></div>
@@ -390,25 +143,29 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:30px 0 1
         <div class="suggest-box" id="estimacionFinal"></div>
         <div class="actions">
           <button class="btn btn-secondary" id="btnVolverPaso2b">← Seguir contando plantas</button>
-          <button class="btn btn-primary" id="btnGuardarLabor">✔ Finalizar y guardar labor</button>
+          <button class="btn btn-primary" id="btnGuardarLabor">✔ Finalizar y enviar labor</button>
           <button class="btn btn-danger" id="btnDescartar">Descartar este conteo</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- HISTORIAL -->
-  <section id="v-historial" class="view">
+  <!-- MIS LABORES -->
+  <section id="v-mislabores" class="view">
     <div class="card">
-      <h2>Historial de labores</h2>
-      <p class="sub">Todas las labores guardadas. Puedes editarlas, borrarlas o exportarlas a Excel (incluye el detalle por planta y cada ingreso).</p>
-      <div class="filter-row">
-        <select id="hFiltroEsp"><option value="">Todas las especies</option></select>
-        <select id="hFiltroVar"><option value="">Todas las variedades</option></select>
-        <select id="hFiltroTemp"><option value="">Todas las temporadas</option></select>
-        <button class="btn btn-secondary" id="btnExportarHistorial">📥 Exportar a Excel</button>
-      </div>
-      <div id="histTable" class="scroll-x"></div>
+      <h2>Mis labores</h2>
+      <p class="sub">Las labores que enviaste desde este teléfono. Puedes revisarlas y corregirlas; para borrar una, avísale al administrador.</p>
+      <div id="misLabores" class="scroll-x"></div>
+    </div>
+  </section>
+
+  <!-- MI RESUMEN -->
+  <section id="v-resumen" class="view">
+    <div class="card">
+      <h2>Mi resumen</h2>
+      <p class="sub">Promedio por planta y kg/ha estimado de tus conteos, por especie y variedad.</p>
+      <div class="filter-row"><div class="field" style="margin:0;min-width:160px;"><label>Temporada</label><select id="resTemporada"></select></div></div>
+      <div id="miResumen"></div>
     </div>
   </section>
 
@@ -416,84 +173,24 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:30px 0 1
 </div>
 
 <script>
-/* ================== CONFIGURACIÓN DE ESPECIES ================== */
-const ESPECIES = {
-  ciruela: {nombre:'Ciruela', ico:'🍑', pesoDef:70, pesoLbl:'Peso medio del fruto (g)',
-    variedades:['Angeleno','Larry Ann','Fortune','Black Splendor','Black Amber','Sapphire','Laetitia','Friar','Royal Diamond','Flavor King','Red Beaut','Autumn Pride',"D'Agen"]},
-  kiwi:    {nombre:'Kiwi', ico:'🥝', pesoDef:100, pesoLbl:'Peso medio del fruto (g)',
-    variedades:['Hayward','Summerkiwi 3373','Soreli','Jintao','Zesy002 (SunGold)','Dorì']},
-  pera:    {nombre:"Pera Packham's", ico:'🍐', pesoDef:200, pesoLbl:'Peso medio del fruto (g)',
-    variedades:["Packham's Triumph"]},
-  uva:     {nombre:'Uva de mesa', ico:'🍇', pesoDef:600, pesoLbl:'Peso medio del racimo (g)',
-    variedades:['Thompson Seedless','Crimson Seedless','Red Globe','Flame Seedless','Autumn Royal','Sweet Celebration','Timco','Allison','Sweet Globe','Arra 15','Autumn Crisp',"Jack's Salute",'Sugraone (Superior Seedless)','Scarlotta Seedless']}
-};
-const CATS_UVA = {
-  conformados:     {lbl:'Conformado',     color:'var(--c-conf)'},
-  semiconformados: {lbl:'Semiconformado', color:'var(--c-semi)'},
-  paludos:         {lbl:'Paludo',         color:'var(--c-palu)'},
-  pampanos:        {lbl:'Pámpano',        color:'var(--c-pamp)'}
-};
-const RACIMO_CATS = ['conformados','semiconformados','paludos']; // los pámpanos NO suman a racimos
-
-/* ================== COLECCIONES FIRESTORE ================== */
-const COL_CUARTELES  = 'cuartelesFrutos';
-const COL_CONTEOS    = 'conteosFrutos';
-const COL_BORRADORES = 'borradoresFrutos';
-const ADMIN_EMAIL = 'cespinoza@frutea.cl';
-const VISTAS_PROTEGIDAS = ['v-cuarteles','v-conteo','v-historial'];
-
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nuevoId = p => p + Date.now() + Math.random().toString(36).slice(2,7);
-const fechaLocalHoy = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
-const horaAhora = () => new Date().toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false});
-const nombreEsp = e => ESPECIES[e] ? ESPECIES[e].nombre : (e||'—');
-const icoEsp = e => ESPECIES[e] ? ESPECIES[e].ico : '';
-const fmt = (n,d=1) => (n===null||n===undefined||isNaN(n)) ? '—' : Number(n).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d});
-
 /* ================== ESTADO ================== */
-let usuarioActual = null, correoActual = null, uidActual = null;
-let usuarioAutorizado = false, esAdminSecundario = false;
-let vistaPendienteLogin = null;
+let uidActual = null;
+let nombreTrabajador = '';
+try{ nombreTrabajador = localStorage.getItem('cf_nombre') || ''; }catch(e){}
 
-let especieActual = null;       // especie de la labor en curso
-let cuartelActualId = null;
-let laborId = null;             // id de la labor (nueva o en edición)
-let editandoLabor = false;      // true = editando una labor ya guardada
-let muestrasTemp = [];          // plantas ya cerradas
-let entradasActuales = [];      // ingresos de la planta en curso {id,tipo,valor,hora}
-let editandoMuestraIndex = null;
-let promedioHistSesion = undefined;
-let cacheCuarteles = null;
+let especieActual = null, cuartelActualId = null, laborId = null, editandoLabor = false;
+let muestrasTemp = [], entradasActuales = [], editandoMuestraIndex = null, promedioHistSesion = undefined;
+let cacheMisLabores = null;
 
-/* ================== FIRESTORE ================== */
-async function escrituraOffline(fn, silencioso){
-  const p = fn();
-  if(!navigator.onLine){ p.catch(e=>{ if(!silencioso) console.error('sincronización pendiente', e); }); return true; }
-  try{ await p; return true; }catch(e){ if(!silencioso) console.error('firestore', e); return false; }
+/* ================== FIRESTORE (solo lo propio) ================== */
+async function misLabores(force){
+  if(cacheMisLabores && !force) return cacheMisLabores;
+  if(!uidActual) return [];
+  try{ const s = await db.collection(COL_CONTEOS).where('creadoPorUid','==',uidActual).get(); cacheMisLabores = s.docs.map(d=>d.data()); }
+  catch(e){ console.error(e); cacheMisLabores = cacheMisLabores || []; }
+  return cacheMisLabores;
 }
-async function listCuarteles(force){
-  if(cacheCuarteles && !force) return cacheCuarteles;
-  try{ const s = await db.collection(COL_CUARTELES).get(); cacheCuarteles = s.docs.map(d=>d.data()); }
-  catch(e){ console.error(e); cacheCuarteles = cacheCuarteles || []; }
-  return cacheCuarteles;
-}
-async function getCuartel(id){
-  if(!id) return null;
-  const l = await listCuarteles();
-  return l.find(c=>c.id===id) || null;
-}
-async function saveCuartel(c){ cacheCuarteles = null; return escrituraOffline(()=>db.collection(COL_CUARTELES).doc(c.id).set(c)); }
-async function deleteCuartel(id){ cacheCuarteles = null; return escrituraOffline(()=>db.collection(COL_CUARTELES).doc(id).delete()); }
-async function listConteos(){
-  try{ const s = await db.collection(COL_CONTEOS).get(); return s.docs.map(d=>d.data()); }
-  catch(e){ console.error(e); return []; }
-}
-async function getConteo(id){
-  try{ const d = await db.collection(COL_CONTEOS).doc(id).get(); return d.exists ? d.data() : null; }catch(e){ return null; }
-}
-async function saveConteo(c){ return escrituraOffline(()=>db.collection(COL_CONTEOS).doc(c.id).set(c)); }
-async function deleteConteo(id){ return escrituraOffline(()=>db.collection(COL_CONTEOS).doc(id).delete()); }
+async function saveConteo(c){ cacheMisLabores = null; return escrituraOffline(()=>db.collection(COL_CONTEOS).doc(c.id).set(c)); }
 async function getBorrador(){
   if(!uidActual) return null;
   try{ const d = await db.collection(COL_BORRADORES).doc(uidActual).get(); return d.exists ? d.data() : null; }catch(e){ return null; }
@@ -501,58 +198,19 @@ async function getBorrador(){
 async function saveBorrador(b){ if(!uidActual) return; return escrituraOffline(()=>db.collection(COL_BORRADORES).doc(uidActual).set(b), true); }
 async function deleteBorrador(){ if(!uidActual) return; return escrituraOffline(()=>db.collection(COL_BORRADORES).doc(uidActual).delete(), true); }
 
-/* ================== CÁLCULOS ================== */
-function densidadDe(c){
-  if(!c) return null;
-  if(c.densidadmanual) return parseFloat(c.densidadmanual);
-  if(c.disthilera && c.distplanta) return Math.round(10000/(parseFloat(c.disthilera)*parseFloat(c.distplanta)));
-  return null;
+/* ================== NOMBRE DEL TRABAJADOR ================== */
+function pintarNombre(){ $('quienTxt').textContent = '🧑‍🌾 ' + (nombreTrabajador || 'sin nombre'); }
+function pedirNombre(forzar){
+  if(nombreTrabajador && !forzar) return true;
+  const n = (prompt('Escribe tu nombre (queda como responsable de los conteos):', nombreTrabajador) || '').trim();
+  if(!n) return !!nombreTrabajador;
+  nombreTrabajador = n;
+  try{ localStorage.setItem('cf_nombre', n); }catch(e){}
+  pintarNombre();
+  if(!$('lc-responsable').value || forzar) $('lc-responsable').value = n;
+  return true;
 }
-function sugerirPlantas(ha){
-  ha = parseFloat(ha);
-  if(!ha || ha<=0) return null;
-  if(ha<=1) return 8; if(ha<=2) return 12; if(ha<=3) return 15; if(ha<=5) return 20; if(ha<=8) return 25; if(ha<=12) return 30; return 38;
-}
-function temporadaDesdeFecha(f){ const a = parseInt((f||'').slice(0,4),10); return a ? a+'-'+(a+1) : ''; }
-function sumaTipo(entradas, tipo){ return entradas.filter(e=>e.tipo===tipo).reduce((s,e)=>s+(Number(e.valor)||0),0); }
-function totalesDeEntradas(esp, entradas){
-  if(esp==='uva'){
-    const t = {}; Object.keys(CATS_UVA).forEach(k=> t[k]=sumaTipo(entradas,k));
-    t.racimos = RACIMO_CATS.reduce((s,k)=>s+t[k],0);
-    return t;
-  }
-  return {frutos: sumaTipo(entradas,'frutos')};
-}
-function valorPlanta(esp, m){ return esp==='uva' ? (Number(m.racimos)||0) : (Number(m.frutos)||0); }
-function estadisticas(vals){
-  const n = vals.length; if(!n) return {n:0, prom:null, de:null, cv:null};
-  const prom = vals.reduce((s,v)=>s+v,0)/n;
-  const de = n>1 ? Math.sqrt(vals.reduce((s,v)=>s+(v-prom)**2,0)/(n-1)) : 0;
-  return {n, prom, de, cv: prom>0 ? de/prom*100 : null};
-}
-function resumenLabor(esp, muestras){
-  const vals = muestras.map(m=>valorPlanta(esp,m));
-  const r = estadisticas(vals);
-  r.total = vals.reduce((s,v)=>s+v,0);
-  if(esp==='uva'){
-    Object.keys(CATS_UVA).forEach(k=> r[k] = muestras.reduce((s,m)=>s+(Number(m[k])||0),0));
-    r.racimosPampano = r.pampanos>0 ? r.total/r.pampanos : null;
-  }
-  return r;
-}
-// kg/ha: uva usa racimos comerciales (conformados + semiconformados); el resto, frutos/planta
-function kgHa(esp, res, densidad, pesoG){
-  if(!densidad || !pesoG || !res.n) return null;
-  const porPlanta = esp==='uva' ? (res.conformados + res.semiconformados)/res.n : res.prom;
-  return porPlanta * densidad * pesoG / 1000;
-}
-function distBarUva(r){
-  const tot = r.total || 0;
-  if(!tot) return '';
-  const seg = RACIMO_CATS.map(k=>`<div style="width:${(r[k]/tot*100).toFixed(1)}%;background:${CATS_UVA[k].color}" title="${CATS_UVA[k].lbl}"></div>`).join('');
-  const ley = RACIMO_CATS.map(k=>`<span style="color:${CATS_UVA[k].color};font-weight:700;">■</span> ${CATS_UVA[k].lbl} ${fmt(r[k]/tot*100)}%`).join(' &nbsp; ');
-  return `<div class="dist-bar">${seg}</div><div style="font-size:12px;color:var(--muted);">${ley}</div>`;
-}
+$('btnCambiarNombre').addEventListener('click', ()=>pedirNombre(true));
 
 /* ================== NAVEGACIÓN ================== */
 function activarVista(view){
@@ -560,114 +218,20 @@ function activarVista(view){
   document.querySelectorAll('section.view').forEach(x=>x.classList.toggle('active', x.id===view));
 }
 function irATab(view){
-  if(VISTAS_PROTEGIDAS.includes(view) && !usuarioActual){ abrirLogin(view); return; }
-  if(VISTAS_PROTEGIDAS.includes(view) && !usuarioAutorizado){
-    alert('Tu cuenta todavía no ha sido autorizada por el administrador. Avísale a cespinoza@frutea.cl para que active tu acceso.');
-    return;
-  }
   activarVista(view);
-  if(view==='v-inicio') renderInicio();
-  if(view==='v-cuarteles'){ limpiarFormCuartel(); renderCuarteles(); }
   if(view==='v-conteo') abrirTabConteo();
-  if(view==='v-historial') renderHistorial();
+  if(view==='v-mislabores') renderMisLabores();
+  if(view==='v-resumen') renderMiResumen();
 }
 document.querySelectorAll('nav.tabs button').forEach(b=> b.addEventListener('click', ()=>irATab(b.dataset.view)));
 
-function pintarEspeciePicker(contId, seleccion, onPick, deshabilitado){
-  $(contId).innerHTML = Object.entries(ESPECIES).map(([k,e])=>
+function pintarEspeciePicker(seleccion, deshabilitado){
+  $('lc-especie-picker').innerHTML = Object.entries(ESPECIES).map(([k,e])=>
     `<button type="button" class="especie-btn ${k===seleccion?'active':''}" data-esp="${k}" ${deshabilitado?'disabled':''}><span class="ico">${e.ico}</span>${e.nombre}</button>`).join('');
-  $(contId).querySelectorAll('.especie-btn').forEach(b=> b.addEventListener('click', ()=> onPick(b.dataset.esp)));
+  $('lc-especie-picker').querySelectorAll('.especie-btn').forEach(b=> b.addEventListener('click', ()=> setEspecieConteo(b.dataset.esp)));
 }
 
-/* ================== CUARTELES ================== */
-let cuEspecieSel = null;
-function setEspecieCuartel(esp){
-  cuEspecieSel = esp;
-  pintarEspeciePicker('c-especie-picker', esp, setEspecieCuartel);
-  $('dl-variedades-c').innerHTML = (ESPECIES[esp]?.variedades||[]).map(v=>`<option value="${esc(v)}">`).join('');
-  if(esp==='pera' && !$('c-variedad').value) $('c-variedad').value = "Packham's Triumph";
-}
-function limpiarFormCuartel(){
-  ['c-productor','c-zona','c-variedad','c-nombre','c-anioplant','c-hectareas','c-disthilera','c-distplanta','c-densidadmanual'].forEach(id=>$(id).value='');
-  $('pickCuartel').value=''; $('cuartelFormTitle').textContent='Nuevo cuartel';
-  setEspecieCuartel(null);
-  actualizarSugerenciaCuartel();
-}
-function actualizarSugerenciaCuartel(){
-  const ha = parseFloat($('c-hectareas').value);
-  const dens = densidadDe({disthilera:$('c-disthilera').value, distplanta:$('c-distplanta').value, densidadmanual:$('c-densidadmanual').value});
-  if(!ha){ $('c-sugerencia').innerHTML=''; return; }
-  $('c-sugerencia').innerHTML = `Cuartel de <b>${ha} ha</b>${dens?' · densidad <b>'+dens+' pl/ha</b>':''}: se sugiere contar al menos <b>${sugerirPlantas(ha)} plantas</b>, repartidas en zigzag entre hileras y evitando las plantas de cabecera y borde.`;
-}
-['c-hectareas','c-disthilera','c-distplanta','c-densidadmanual'].forEach(id=>$(id).addEventListener('input', actualizarSugerenciaCuartel));
-
-$('pickCuartel').addEventListener('change', async e=>{
-  const c = await getCuartel(e.target.value);
-  if(!c){ limpiarFormCuartel(); return; }
-  setEspecieCuartel(c.especie);
-  $('c-productor').value=c.productor||''; $('c-zona').value=c.zona||''; $('c-variedad').value=c.variedad||'';
-  $('c-nombre').value=c.nombre||''; $('c-anioplant').value=c.anioplant||''; $('c-hectareas').value=c.hectareas||'';
-  $('c-disthilera').value=c.disthilera||''; $('c-distplanta').value=c.distplanta||''; $('c-densidadmanual').value=c.densidadmanual||'';
-  $('cuartelFormTitle').textContent='Editando: '+c.nombre;
-  actualizarSugerenciaCuartel();
-});
-$('btnLimpiarCuartel').addEventListener('click', limpiarFormCuartel);
-$('btnGuardarCuartel').addEventListener('click', async ()=>{
-  if(!cuEspecieSel){ alert('Elige la especie del cuartel.'); return; }
-  const nombre = $('c-nombre').value.trim(), variedad = $('c-variedad').value.trim();
-  if(!nombre || !variedad){ alert('Ingresa nombre del cuartel y variedad.'); return; }
-  const idEdit = $('pickCuartel').value;
-  const existente = idEdit ? await getCuartel(idEdit) : null;
-  const c = {
-    id: idEdit || nuevoId('cf'), especie: cuEspecieSel,
-    productor: $('c-productor').value.trim(), zona: $('c-zona').value.trim(), variedad, nombre,
-    anioplant: $('c-anioplant').value, hectareas: $('c-hectareas').value,
-    disthilera: $('c-disthilera').value, distplanta: $('c-distplanta').value, densidadmanual: $('c-densidadmanual').value,
-    activo: existente ? existente.activo !== false : true,
-    creadoPor: existente?.creadoPor || correoActual, creadoPorNombre: existente?.creadoPorNombre || usuarioActual,
-    actualizadoEn: new Date().toISOString()
-  };
-  if(await saveCuartel(c)){ alert('Cuartel guardado.'); limpiarFormCuartel(); renderCuarteles(); }
-  else alert('No se pudo guardar el cuartel.');
-});
-
-async function renderCuarteles(){
-  const l = await listCuarteles(true);
-  $('pickCuartel').innerHTML = '<option value="">— Nuevo cuartel —</option>' +
-    l.map(c=>`<option value="${c.id}">${icoEsp(c.especie)} ${esc(c.nombre)} — ${esc(c.variedad)} (${esc(c.productor||'s/n')})</option>`).join('');
-  const fE = $('cuFiltroEsp'), fP = $('cuFiltroProd');
-  const prevE = fE.value, prevP = fP.value;
-  fE.innerHTML = '<option value="">Todas las especies</option>' + Object.entries(ESPECIES).map(([k,e])=>`<option value="${k}">${e.ico} ${e.nombre}</option>`).join('');
-  fP.innerHTML = '<option value="">Todos los productores</option>' + [...new Set(l.map(c=>c.productor).filter(Boolean))].sort().map(p=>`<option>${esc(p)}</option>`).join('');
-  fE.value = prevE; fP.value = prevP;
-  const draw = ()=>{
-    const f = l.filter(c=>(!fE.value||c.especie===fE.value)&&(!fP.value||c.productor===fP.value))
-               .sort((a,b)=>(a.especie+a.productor+a.nombre).localeCompare(b.especie+b.productor+b.nombre));
-    if(!f.length){ $('listaCuarteles').innerHTML='<div class="empty">No hay cuarteles para este filtro.</div>'; return; }
-    $('listaCuarteles').innerHTML = '<table><thead><tr><th>Especie</th><th>Productor</th><th>Cuartel</th><th>Variedad</th><th>ha</th><th>pl/ha</th><th></th></tr></thead><tbody>' +
-      f.map(c=>`<tr style="${c.activo===false?'opacity:.5':''}"><td class="txt"><span class="chip-esp">${icoEsp(c.especie)} ${nombreEsp(c.especie)}</span></td><td class="txt">${esc(c.productor||'—')}</td><td class="txt">${esc(c.nombre)}</td><td class="txt">${esc(c.variedad)}</td><td>${c.hectareas||'—'}</td><td>${densidadDe(c)||'—'}</td>
-        <td style="white-space:nowrap;"><button class="icon-edit" onclick="contarCuartel('${c.id}')">contar ahora</button><button class="icon-edit" style="margin-left:8px;" onclick="editarCuartel('${c.id}')">editar</button>${correoActual===ADMIN_EMAIL?`<button class="icon-del" onclick="borrarCuartel('${c.id}')">borrar</button>`:''}</td></tr>`).join('') +
-      '</tbody></table>';
-  };
-  fE.onchange = draw; fP.onchange = draw; draw();
-}
-window.editarCuartel = id=>{ $('pickCuartel').value=id; $('pickCuartel').dispatchEvent(new Event('change')); window.scrollTo({top:0,behavior:'smooth'}); };
-window.borrarCuartel = async id=>{
-  const conteos = await listConteos();
-  if(conteos.some(c=>c.cuartelId===id)){ alert('Este cuartel tiene labores guardadas. Bórralas primero desde el Historial.'); return; }
-  if(!confirm('¿Borrar este cuartel?')) return;
-  await deleteCuartel(id); renderCuarteles();
-};
-window.contarCuartel = async id=>{
-  const c = await getCuartel(id); if(!c) return;
-  const b = await getBorrador();
-  if(b && b.cuartelId && !confirm('Tienes un conteo a medio hacer. ¿Descartarlo y empezar uno nuevo en este cuartel?')) { irATab('v-conteo'); return; }
-  if(b) await deleteBorrador();
-  activarVista('v-conteo');
-  await iniciarNuevaLabor(c.especie, c.id);
-};
-
-/* ================== CONTEO: PASO 1 ================== */
+/* ================== PASO 1 ================== */
 function irACStep(n){
   document.querySelectorAll('#v-conteo .stepview').forEach(s=>s.classList.remove('active'));
   $('cstep-'+n).classList.add('active');
@@ -680,44 +244,46 @@ function irACStep(n){
 }
 async function setEspecieConteo(esp, cuartelId){
   especieActual = esp;
-  pintarEspeciePicker('lc-especie-picker', esp, e=>setEspecieConteo(e), editandoLabor || muestrasTemp.length>0);
-  const l = (await listCuarteles()).filter(c=>c.especie===esp && c.activo!==false);
+  const bloqueado = editandoLabor || muestrasTemp.length>0;
+  pintarEspeciePicker(esp, bloqueado);
+  const l = (await listCuarteles()).filter(c=>c.especie===esp && c.activo!==false)
+              .sort((a,b)=>((a.productor||'')+a.nombre).localeCompare((b.productor||'')+b.nombre));
   $('pickCuartelConteo').innerHTML = l.length
-    ? '<option value="">— Elige cuartel —</option>' + l.map(c=>`<option value="${c.id}">${esc(c.nombre)} — ${esc(c.variedad)} (${esc(c.productor||'s/n')})</option>`).join('')
-    : '<option value="">— No hay cuarteles de esta especie: créalos en "Cuarteles" —</option>';
+    ? '<option value="">— Elige cuartel —</option>' + l.map(c=>`<option value="${c.id}">${esc(c.productor||'s/n')} · ${esc(c.nombre)} — ${esc(c.variedad)}</option>`).join('')
+    : '<option value="">— No hay cuarteles de esta especie: pídelos al administrador —</option>';
   if(cuartelId) $('pickCuartelConteo').value = cuartelId;
-  $('pickCuartelConteo').disabled = editandoLabor || muestrasTemp.length>0;
+  $('pickCuartelConteo').disabled = bloqueado;
   sugerenciaPaso1();
 }
 async function sugerenciaPaso1(){
   const c = await getCuartel($('pickCuartelConteo').value);
   if(!c){ $('lc-sugerencia').innerHTML=''; return; }
   const n = sugerirPlantas(c.hectareas);
-  $('lc-sugerencia').innerHTML = `<b>${esc(c.nombre)}</b> · ${esc(c.variedad)} · ${c.hectareas||'?'} ha${densidadDe(c)?' · '+densidadDe(c)+' pl/ha':''}${n?` — se sugieren al menos <b>${n} plantas</b>.`:''}`;
+  $('lc-sugerencia').innerHTML = `<b>${esc(c.nombre)}</b> · ${esc(c.variedad)} · ${c.hectareas||'?'} ha${densidadDe(c)?' · '+densidadDe(c)+' pl/ha':''}${n?` — se sugieren al menos <b>${n} plantas</b>, en zigzag entre hileras y sin plantas de cabecera.`:''}`;
 }
 $('pickCuartelConteo').addEventListener('change', sugerenciaPaso1);
 $('lc-fecha').addEventListener('change', ()=>{ const t = temporadaDesdeFecha($('lc-fecha').value); if(t) $('lc-temporada').value = t; persistirBorrador(); });
 ['lc-temporada','lc-responsable'].forEach(id=>$(id).addEventListener('change', persistirBorrador));
 
-async function iniciarNuevaLabor(esp, cuartelId){
+async function iniciarNuevaLabor(esp){
   especieActual = esp||null; cuartelActualId = null; laborId = null; editandoLabor = false;
   muestrasTemp = []; entradasActuales = []; editandoMuestraIndex = null; promedioHistSesion = undefined;
   $('lc-fecha').value = fechaLocalHoy();
   $('lc-temporada').value = temporadaDesdeFecha($('lc-fecha').value);
-  $('lc-responsable').value = usuarioActual||'';
-  $('m-hilera').value=''; $('m-planta').value='';
-  $('avisoBorrador').style.display='none';
-  if(esp) await setEspecieConteo(esp, cuartelId);
-  else { pintarEspeciePicker('lc-especie-picker', null, e=>setEspecieConteo(e)); $('pickCuartelConteo').innerHTML='<option value="">— Elige especie primero —</option>'; $('pickCuartelConteo').disabled=false; $('lc-sugerencia').innerHTML=''; }
+  $('lc-responsable').value = nombreTrabajador||'';
+  $('m-hilera').value=''; $('m-planta').value=''; $('k-peso').value='';
+  $('avisoBorrador').style.display='none'; $('avisoEdicion').style.display='none';
+  if(esp) await setEspecieConteo(esp);
+  else { pintarEspeciePicker(null, false); $('pickCuartelConteo').innerHTML='<option value="">— Elige especie primero —</option>'; $('pickCuartelConteo').disabled=false; $('lc-sugerencia').innerHTML=''; }
   irACStep(1);
 }
-
 $('btnPaso1').addEventListener('click', async ()=>{
   if(!especieActual){ alert('Elige la especie.'); return; }
   const cid = $('pickCuartelConteo').value;
   if(!cid){ alert('Elige el cuartel.'); return; }
   if(!$('lc-fecha').value || !$('lc-temporada').value.trim()){ alert('Ingresa fecha y temporada.'); return; }
-  if(cuartelActualId !== cid){ promedioHistSesion = undefined; }
+  if(!$('lc-responsable').value.trim()){ if(!pedirNombre(true)) { alert('Escribe tu nombre como responsable.'); return; } }
+  if(cuartelActualId !== cid) promedioHistSesion = undefined;
   cuartelActualId = cid;
   if(!laborId) laborId = nuevoId('lf');
   await persistirBorrador();
@@ -725,7 +291,7 @@ $('btnPaso1').addEventListener('click', async ()=>{
 });
 $('btnVolverPaso1').addEventListener('click', async ()=>{ await setEspecieConteo(especieActual, cuartelActualId); irACStep(1); });
 
-/* ================== CONTEO: PASO 2 ================== */
+/* ================== PASO 2 ================== */
 async function mostrarPaso2(){
   const c = await getCuartel(cuartelActualId);
   if(c) $('resumenCuartelTxt').innerHTML = `<span class="chip-esp">${icoEsp(especieActual)} ${nombreEsp(especieActual)}</span> <b>${esc(c.nombre)}</b> · ${esc(c.variedad)} · ${esc(c.productor||'')} ${c.zona?'· '+esc(c.zona):''}`;
@@ -737,8 +303,7 @@ function renderTablaMuestras(c){
   if(!muestrasTemp.length){ $('tablaMuestras').innerHTML = '<div class="empty">Aún no hay plantas en esta labor.</div>'; }
   else {
     let h = '<table><thead><tr><th>#</th><th>Hilera</th><th>Planta</th>' + (uva
-      ? '<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th>'
-      : '<th>Frutos</th>') + '<th>Ingresos</th><th></th></tr></thead><tbody>';
+      ? '<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th>' : '<th>Frutos</th>') + '<th>Ingresos</th><th></th></tr></thead><tbody>';
     muestrasTemp.forEach((m,i)=>{
       h += `<tr><td>${i+1}</td><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td>` + (uva
         ? `<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td>`
@@ -765,13 +330,13 @@ $('btnPaso2').addEventListener('click', ()=>{
   const hilera = $('m-hilera').value, planta = $('m-planta').value;
   if(hilera==='' || planta===''){ alert('Indica hilera y planta.'); return; }
   const dup = muestrasTemp.findIndex(m=>String(m.hilera)===String(hilera) && String(m.planta)===String(planta));
-  if(dup>=0 && !confirm(`La hilera ${hilera} / planta ${planta} ya está registrada en esta labor. ¿Contarla de nuevo como otra planta? (Cancelar para no duplicar; puedes usar "editar" en la tabla)`)) return;
+  if(dup>=0 && !confirm(`La hilera ${hilera} / planta ${planta} ya está en esta labor. ¿Contarla de nuevo como otra planta? (Cancelar para no duplicar; usa "editar" en la tabla)`)) return;
   editandoMuestraIndex = null; entradasActuales = [];
   $('editandoPlantaAviso').style.display='none';
   abrirPaso3();
 });
 
-/* ================== CONTEO: PASO 3 ================== */
+/* ================== PASO 3 ================== */
 function abrirPaso3(){
   const uva = especieActual==='uva';
   $('bloqueFrutos').style.display = uva ? 'none' : '';
@@ -781,7 +346,6 @@ function abrirPaso3(){
   irACStep(3);
   setTimeout(()=> $(uva?'in-uva':'in-frutos').focus(), 60);
 }
-function etiquetaTipo(t){ return t==='frutos' ? 'Frutos' : (CATS_UVA[t]?.lbl || t); }
 function renderEntradas(){
   const t = totalesDeEntradas(especieActual, entradasActuales);
   if(especieActual==='uva'){
@@ -812,12 +376,8 @@ function agregarEntrada(tipo){
 $('btnSumarFruto').addEventListener('click', ()=>agregarEntrada('frutos'));
 $('in-frutos').addEventListener('keydown', e=>{ if(e.key==='Enter') agregarEntrada('frutos'); });
 document.querySelectorAll('.cat-btn').forEach(b=> b.addEventListener('click', ()=>agregarEntrada(b.dataset.cat)));
-
-window.quitarEntrada = id=>{
-  entradasActuales = entradasActuales.filter(e=>e.id!==id);
-  renderEntradas(); persistirBorrador();
-};
-// Igual que en el Cuaderno de Dardos: el ingreso se saca de la lista y su valor vuelve al casillero para corregirlo y sumarlo otra vez.
+window.quitarEntrada = id=>{ entradasActuales = entradasActuales.filter(e=>e.id!==id); renderEntradas(); persistirBorrador(); };
+// Igual que en el Cuaderno de Dardos: el ingreso sale de la lista y su valor vuelve al casillero para corregirlo y sumarlo otra vez.
 window.editarEntrada = id=>{
   const e = entradasActuales.find(x=>x.id===id); if(!e) return;
   entradasActuales = entradasActuales.filter(x=>x.id!==id);
@@ -827,16 +387,12 @@ window.editarEntrada = id=>{
   } else { $('in-frutos').value = e.valor; $('in-frutos').focus(); }
   renderEntradas(); persistirBorrador();
 };
-
 $('btnVolverPaso2').addEventListener('click', async ()=>{
-  if(entradasActuales.length && !confirm('Esta planta tiene ingresos sin confirmar. ¿Volver igual? (quedan guardados en el borrador mientras no inicies otra planta)')) return;
+  if(entradasActuales.length && !confirm('Esta planta tiene ingresos sin confirmar. ¿Volver igual?')) return;
   await mostrarPaso2();
 });
 $('btnCerrarPlanta').addEventListener('click', ()=>{
   if(!entradasActuales.length){ alert('Agrega al menos un dato antes de cerrar la planta.'); return; }
-  mostrarRevision();
-});
-function mostrarRevision(){
   const t = totalesDeEntradas(especieActual, entradasActuales);
   $('revisionPlantaTxt').innerHTML = `Hilera <b>${esc($('m-hilera').value)}</b> · Planta <b>${esc($('m-planta').value)}</b>`;
   $('resumenRevision').innerHTML = especieActual==='uva'
@@ -846,14 +402,13 @@ function mostrarRevision(){
     entradasActuales.map((e,i)=>`<tr><td>${i+1}</td><td>${e.hora||''}</td><td class="txt">${etiquetaTipo(e.tipo)}</td><td>${e.valor}</td></tr>`).join('') + '</tbody></table>';
   $('cstep-3').classList.remove('active');
   $('cstep-revision').classList.add('active');
-}
+});
 $('btnSeguirContando').addEventListener('click', ()=>{ $('cstep-revision').classList.remove('active'); $('cstep-3').classList.add('active'); });
 
 async function promedioHistorico(cuartel){
-  // promedio por planta de labores anteriores de la misma especie y variedad (para avisar valores fuera de rango)
-  const conteos = await listConteos();
+  // promedio por planta de las labores anteriores de este trabajador (misma especie y variedad)
   const vals = [];
-  conteos.filter(c=>c.especie===especieActual && c.variedad===cuartel.variedad && c.id!==laborId)
+  (await misLabores()).filter(c=>c.especie===especieActual && c.variedad===cuartel.variedad && c.id!==laborId)
     .forEach(c=>(c.muestras||[]).forEach(m=>vals.push(valorPlanta(especieActual,m))));
   return vals.length>=5 ? {n:vals.length, prom: vals.reduce((s,v)=>s+v,0)/vals.length} : null;
 }
@@ -864,14 +419,13 @@ $('btnConfirmarPlanta').addEventListener('click', async ()=>{
     if(promedioHistSesion===undefined) promedioHistSesion = await promedioHistorico(cu);
     const p = promedioHistSesion, v = especieActual==='uva' ? t.racimos : t.frutos;
     if(p && p.prom>0 && (v > p.prom*1.8 || v < p.prom*0.5)){
-      if(!confirm(`⚠️ Este valor (${v}) se ve muy distinto al promedio de tus conteos anteriores de ${cu.variedad} (${fmt(p.prom)} por planta, ${p.n} plantas).\n\n¿Guardarlo así? (Cancelar para revisar)`)) return;
+      if(!confirm(`⚠️ Este valor (${v}) se ve muy distinto a tu promedio anterior en ${cu.variedad} (${fmt(p.prom)} por planta, ${p.n} plantas).\n\n¿Guardarlo así? (Cancelar para revisar)`)) return;
     }
   }
   const muestra = {hilera: $('m-hilera').value, planta: $('m-planta').value, ...t, entradas: [...entradasActuales]};
   if(editandoMuestraIndex!==null){ muestrasTemp[editandoMuestraIndex] = muestra; editandoMuestraIndex = null; }
   else muestrasTemp.push(muestra);
   entradasActuales = [];
-  // sugerir siguiente planta en la misma hilera
   const pl = parseInt($('m-planta').value,10);
   $('m-planta').value = isNaN(pl) ? '' : pl+1;
   $('editandoPlantaAviso').style.display='none';
@@ -890,7 +444,7 @@ window.revisarMuestra = i=>{
   abrirPaso3();
 };
 
-/* ================== CONTEO: PASO 4 ================== */
+/* ================== PASO 4 ================== */
 $('btnVolverPaso2b').addEventListener('click', mostrarPaso2);
 $('btnIrFinalizar').addEventListener('click', async ()=>{
   if(!muestrasTemp.length){ alert('Agrega al menos una planta antes de finalizar.'); return; }
@@ -916,21 +470,22 @@ function pintarResumenFinal(c){
   const dens = densidadDe(c), peso = parseFloat($('k-peso').value);
   const kg = kgHa(especieActual, r, dens, peso);
   $('estimacionFinal').innerHTML = kg===null
-    ? (dens ? 'Ingresa el peso medio para ver la estimación de kg/ha.' : 'El cuartel no tiene densidad (pl/ha) cargada: complétala en "Cuarteles" para estimar kg/ha.')
+    ? (dens ? 'Ingresa el peso medio para ver la estimación de kg/ha.' : 'El cuartel no tiene densidad (pl/ha) cargada; el administrador puede completarla.')
     : `Estimación referencial: <b>${fmt(kg,0)} kg/ha</b>${c?.hectareas?` · <b>${fmt(kg*parseFloat(c.hectareas),0)} kg</b> en el cuartel (${c.hectareas} ha)`:''}` +
-      (uva ? `<br><span style="font-size:12px;">Calculado con racimos comerciales (conformados + semiconformados) × ${dens} pl/ha × ${peso} g/racimo. Los paludos no se consideran.</span>`
+      (uva ? `<br><span style="font-size:12px;">Racimos comerciales (conformados + semiconformados) × ${dens} pl/ha × ${peso} g/racimo. Los paludos no se consideran.</span>`
            : `<br><span style="font-size:12px;">${fmt(r.prom)} frutos/planta × ${dens} pl/ha × ${peso} g/fruto.</span>`);
 }
 $('btnGuardarLabor').addEventListener('click', async ()=>{
   if(!muestrasTemp.length){ alert('No hay plantas contadas.'); return; }
+  if(!uidActual){ alert('Todavía no hay conexión con la base de datos. Espera a tener señal un momento y vuelve a intentarlo; tu conteo sigue guardado.'); return; }
   const c = await getCuartel(cuartelActualId);
-  const existente = editandoLabor ? await getConteo(laborId) : null;
+  const existente = editandoLabor ? (await misLabores()).find(l=>l.id===laborId) : null;
   const r = resumenLabor(especieActual, muestrasTemp);
   const labor = {
     id: laborId, cuartelId: cuartelActualId, especie: especieActual,
     variedad: c?.variedad||'', cuartelNombre: c?.nombre||'', productor: c?.productor||'', zona: c?.zona||'',
     fecha: $('lc-fecha').value, temporada: $('lc-temporada').value.trim(), responsable: $('lc-responsable').value.trim(),
-    usuario: existente?.usuario || usuarioActual, correo: existente?.correo || correoActual,
+    creadoPorUid: existente?.creadoPorUid || uidActual,
     muestras: muestrasTemp, pesoMedio: parseFloat($('k-peso').value)||null,
     hacuartel: c?.hectareas||null, densidad: densidadDe(c),
     nPlantas: r.n, promedioPlanta: r.prom,
@@ -938,18 +493,17 @@ $('btnGuardarLabor').addEventListener('click', async ()=>{
   };
   if(await saveConteo(labor)){
     await deleteBorrador();
-    alert(editandoLabor ? 'Labor actualizada.' : 'Labor guardada correctamente.');
-    $('k-peso').value='';
+    alert(editandoLabor ? 'Labor corregida y enviada.' : (navigator.onLine ? 'Labor enviada correctamente.' : 'Labor guardada en el teléfono. Se enviará sola apenas haya señal.'));
     await iniciarNuevaLabor(especieActual);
-  } else alert('No se pudo guardar la labor.');
+  } else alert('No se pudo enviar la labor. Revisa la señal e inténtalo de nuevo; tu conteo no se ha perdido.');
 });
 $('btnDescartar').addEventListener('click', async ()=>{
-  if(!confirm(editandoLabor ? '¿Descartar los cambios de esta edición? La labor guardada queda como estaba.' : '¿Descartar este conteo? Se pierden las plantas registradas en esta labor.')) return;
-  await deleteBorrador(); $('k-peso').value='';
+  if(!confirm(editandoLabor ? '¿Descartar la corrección? La labor enviada queda como estaba.' : '¿Descartar este conteo? Se pierden las plantas registradas en esta labor.')) return;
+  await deleteBorrador();
   await iniciarNuevaLabor(null);
 });
 
-/* ================== BORRADOR (retomar conteos a medio hacer) ================== */
+/* ================== BORRADOR ================== */
 let borradorTimer = null, borradorPendientes = [];
 function persistirBorrador(){
   clearTimeout(borradorTimer);
@@ -957,270 +511,110 @@ function persistirBorrador(){
     const pend = borradorPendientes; borradorPendientes = [];
     const res = ()=> pend.forEach(r=>r());
     if(!cuartelActualId || !laborId){ res(); return; }
-    await saveBorrador({
+    const b = {
       id: laborId, esEdicion: editandoLabor, especie: especieActual, cuartelId: cuartelActualId,
       fecha: $('lc-fecha').value, temporada: $('lc-temporada').value, responsable: $('lc-responsable').value,
       muestras: muestrasTemp, entradasActuales, editandoMuestraIndex,
       mHilera: $('m-hilera').value, mPlanta: $('m-planta').value, pesoMedio: $('k-peso').value,
       actualizadoEn: new Date().toISOString()
-    });
+    };
+    try{ localStorage.setItem('cf_borrador', JSON.stringify(b)); }catch(e){}
+    await saveBorrador(b);
     res();
   }, 250); });
 }
 ['m-hilera','m-planta'].forEach(id=>$(id).addEventListener('input', persistirBorrador));
 
+let conteoIniciado = false;
 async function abrirTabConteo(){
-  const b = await getBorrador();
+  if(conteoIniciado) return; // el conteo en pantalla se mantiene al cambiar de pestaña
+  conteoIniciado = true;
+  let b = await getBorrador();
+  if(!b){ try{ b = JSON.parse(localStorage.getItem('cf_borrador')||'null'); }catch(e){} }
   if(b && b.cuartelId){
     especieActual = b.especie; cuartelActualId = b.cuartelId; laborId = b.id; editandoLabor = !!b.esEdicion;
     muestrasTemp = b.muestras||[]; entradasActuales = b.entradasActuales||[];
     editandoMuestraIndex = (b.editandoMuestraIndex===undefined) ? null : b.editandoMuestraIndex;
-    $('lc-fecha').value = b.fecha||''; $('lc-temporada').value = b.temporada||''; $('lc-responsable').value = b.responsable||'';
+    $('lc-fecha').value = b.fecha||''; $('lc-temporada').value = b.temporada||''; $('lc-responsable').value = b.responsable||nombreTrabajador;
     $('m-hilera').value = b.mHilera||''; $('m-planta').value = b.mPlanta||''; $('k-peso').value = b.pesoMedio||'';
     await setEspecieConteo(especieActual, cuartelActualId);
     $('avisoBorrador').style.display='block';
+    $('avisoBorrador').innerHTML = editandoLabor ? '✏️ Retomaste la corrección de una labor ya enviada. Al finalizar se reemplaza la versión anterior.' : 'Retomaste un conteo que quedó a medio hacer. No se perdió nada.';
     if(entradasActuales.length && b.mHilera!=='' && b.mPlanta!==''){
       $('editandoPlantaAviso').style.display = editandoMuestraIndex!==null ? 'block':'none';
       $('editandoPlantaAviso').innerHTML = `Estás editando la planta hilera ${esc(b.mHilera)} / planta ${esc(b.mPlanta)}.`;
       abrirPaso3();
     } else await mostrarPaso2();
-  } else if(!cuartelActualId){
-    await iniciarNuevaLabor(especieActual);
+  } else {
+    await iniciarNuevaLabor(null);
   }
 }
 
-/* ================== HISTORIAL ================== */
-async function renderHistorial(){
-  const conteos = (await listConteos()).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
-  const filas = conteos.map(c=>{ const r = resumenLabor(c.especie, c.muestras||[]); return {...c, r, kg: kgHa(c.especie, r, c.densidad, c.pesoMedio)}; });
-  const fE=$('hFiltroEsp'), fV=$('hFiltroVar'), fT=$('hFiltroTemp');
-  const pE=fE.value, pV=fV.value, pT=fT.value;
-  fE.innerHTML = '<option value="">Todas las especies</option>' + Object.entries(ESPECIES).map(([k,e])=>`<option value="${k}">${e.ico} ${e.nombre}</option>`).join('');
-  fV.innerHTML = '<option value="">Todas las variedades</option>' + [...new Set(filas.map(f=>f.variedad))].sort().map(v=>`<option>${esc(v)}</option>`).join('');
-  fT.innerHTML = '<option value="">Todas las temporadas</option>' + [...new Set(filas.map(f=>f.temporada))].sort().reverse().map(t=>`<option>${esc(t)}</option>`).join('');
-  fE.value=pE; fV.value=pV; fT.value=pT;
-  let filt = [];
-  const draw = ()=>{
-    filt = filas.filter(f=>(!fE.value||f.especie===fE.value)&&(!fV.value||f.variedad===fV.value)&&(!fT.value||f.temporada===fT.value));
-    if(!filt.length){ $('histTable').innerHTML='<div class="empty">No hay labores para este filtro.</div>'; return; }
-    $('histTable').innerHTML = '<table><thead><tr><th>Fecha</th><th>Especie</th><th>Productor</th><th>Cuartel</th><th>Variedad</th><th>Plantas</th><th>Prom./planta</th><th>CV</th><th>% Conf.</th><th>kg/ha est.</th><th>Registró</th><th></th></tr></thead><tbody>' +
-      filt.map(f=>`<tr><td class="txt">${f.fecha||'—'}</td><td class="txt"><span class="chip-esp">${icoEsp(f.especie)} ${nombreEsp(f.especie)}</span></td><td class="txt">${esc(f.productor||'—')}</td><td class="txt">${esc(f.cuartelNombre||'—')}</td><td class="txt">${esc(f.variedad)}</td>
-        <td>${f.r.n}</td><td><b>${fmt(f.r.prom)}</b> ${f.especie==='uva'?'rac.':'fr.'}</td><td>${f.r.cv===null?'—':fmt(f.r.cv,0)+'%'}</td>
-        <td>${f.especie==='uva'&&f.r.total?fmt(f.r.conformados/f.r.total*100,0)+'%':'—'}</td><td>${f.kg===null?'—':fmt(f.kg,0)}</td><td class="txt">${esc(f.usuario||f.responsable||'—')}</td>
-        <td style="white-space:nowrap;"><button class="icon-edit" onclick="editarLabor('${f.id}')">editar</button><button class="icon-del" onclick="borrarLabor('${f.id}')">borrar</button></td></tr>`).join('') +
-      '</tbody></table>';
-  };
-  fE.onchange=draw; fV.onchange=draw; fT.onchange=draw;
-  $('btnExportarHistorial').onclick = ()=> exportarHistorial(filt);
-  draw();
+/* ================== MIS LABORES ================== */
+async function renderMisLabores(){
+  const ls = (await misLabores(true)).sort((a,b)=>(b.fecha+b.actualizadoEn).localeCompare(a.fecha+a.actualizadoEn));
+  if(!ls.length){ $('misLabores').innerHTML = '<div class="empty">Todavía no has enviado labores desde este teléfono.</div>'; return; }
+  $('misLabores').innerHTML = '<table><thead><tr><th>Fecha</th><th>Especie</th><th>Cuartel</th><th>Variedad</th><th>Plantas</th><th>Prom./planta</th><th></th></tr></thead><tbody>' +
+    ls.map(l=>{ const r = resumenLabor(l.especie, l.muestras||[]); return `<tr><td class="txt">${l.fecha}</td><td class="txt"><span class="chip-esp">${icoEsp(l.especie)} ${nombreEsp(l.especie)}</span></td>
+      <td class="txt">${esc(l.productor||'')} · ${esc(l.cuartelNombre||'')}</td><td class="txt">${esc(l.variedad)}</td><td>${r.n}</td><td><b>${fmt(r.prom)}</b></td>
+      <td style="white-space:nowrap;"><button class="icon-edit" onclick="verLabor('${l.id}')">ver</button><button class="icon-edit" style="margin-left:8px;" onclick="corregirLabor('${l.id}')">corregir</button></td></tr>`; }).join('') +
+    '</tbody></table>';
 }
-window.editarLabor = async id=>{
-  const c = await getConteo(id); if(!c) return;
-  const b = await getBorrador();
-  if(b && b.cuartelId && b.id!==id && !confirm('Tienes otro conteo a medio hacer. ¿Descartarlo para editar esta labor?')) return;
+window.verLabor = async id=>{
+  const l = (await misLabores()).find(x=>x.id===id); if(!l) return;
+  abrirModal('Detalle de la labor', htmlDetalleLabor(l));
+};
+window.corregirLabor = async id=>{
+  const l = (await misLabores()).find(x=>x.id===id); if(!l) return;
+  if(cuartelActualId && laborId!==id && (muestrasTemp.length || entradasActuales.length) &&
+     !confirm('Tienes otro conteo en curso. ¿Descartarlo para corregir esta labor?')) return;
+  especieActual = l.especie; cuartelActualId = l.cuartelId; laborId = l.id; editandoLabor = true;
+  muestrasTemp = JSON.parse(JSON.stringify(l.muestras||[])); entradasActuales = []; editandoMuestraIndex = null; promedioHistSesion = undefined;
+  $('lc-fecha').value=l.fecha||''; $('lc-temporada').value=l.temporada||''; $('lc-responsable').value=l.responsable||nombreTrabajador;
+  $('k-peso').value = l.pesoMedio||''; $('m-hilera').value=''; $('m-planta').value='';
+  const msgEd = `✏️ Estás corrigiendo la labor del ${esc(l.fecha)} (${esc(l.cuartelNombre||'')}). Al finalizar se reemplaza la versión enviada.`;
+  $('avisoEdicion').style.display='block'; $('avisoEdicion').innerHTML = msgEd;
+  $('avisoBorrador').style.display='block'; $('avisoBorrador').innerHTML = msgEd;
+  conteoIniciado = true;
   activarVista('v-conteo');
-  especieActual = c.especie; cuartelActualId = c.cuartelId; laborId = c.id; editandoLabor = true;
-  muestrasTemp = c.muestras||[]; entradasActuales = []; editandoMuestraIndex = null; promedioHistSesion = undefined;
-  $('lc-fecha').value=c.fecha||''; $('lc-temporada').value=c.temporada||''; $('lc-responsable').value=c.responsable||'';
-  $('k-peso').value = c.pesoMedio||''; $('m-hilera').value=''; $('m-planta').value='';
-  $('avisoBorrador').style.display='none';
   await setEspecieConteo(especieActual, cuartelActualId);
   await persistirBorrador();
   await mostrarPaso2();
 };
-window.borrarLabor = async id=>{
-  const c = await getConteo(id);
-  if(!(correoActual===ADMIN_EMAIL || (c && c.correo===correoActual))){ alert('Solo el administrador o quien registró la labor puede borrarla.'); return; }
-  if(!confirm('¿Borrar esta labor de conteo?')) return;
-  await deleteConteo(id); renderHistorial();
-};
 
-/* ================== INICIO ================== */
-async function renderInicio(){
-  if(!usuarioActual){ $('iniResumen').innerHTML = '<div class="empty">Inicia sesión para ver el resumen.</div>'; return; }
-  const conteos = await listConteos();
-  const temps = [...new Set(conteos.map(c=>c.temporada).filter(Boolean))].sort().reverse();
-  const fT=$('iniTemporada'), fE=$('iniEspecie'); const pT=fT.value, pE=fE.value;
+/* ================== MI RESUMEN ================== */
+async function renderMiResumen(){
+  const ls = await misLabores(true);
+  const temps = [...new Set(ls.map(c=>c.temporada).filter(Boolean))].sort().reverse();
+  const fT = $('resTemporada'), prev = fT.value;
   fT.innerHTML = temps.length ? temps.map(t=>`<option>${esc(t)}</option>`).join('') : '<option value="">—</option>';
-  fE.innerHTML = '<option value="">Todas</option>' + Object.entries(ESPECIES).map(([k,e])=>`<option value="${k}">${e.ico} ${e.nombre}</option>`).join('');
-  if(pT && temps.includes(pT)) fT.value=pT; fE.value=pE;
-  const draw = ()=>{
-    const sel = conteos.filter(c=>c.temporada===fT.value && (!fE.value||c.especie===fE.value));
-    if(!sel.length){ $('iniResumen').innerHTML='<div class="empty">Aún no hay conteos guardados para esta selección.</div>'; return; }
-    const grupos = {};
-    sel.forEach(c=>{ const k=c.especie+'|'+c.variedad; (grupos[k]=grupos[k]||{especie:c.especie, variedad:c.variedad, labores:[]}).labores.push(c); });
-    $('iniResumen').innerHTML = '<div class="grid">' + Object.values(grupos).sort((a,b)=>(a.especie+a.variedad).localeCompare(b.especie+b.variedad)).map(g=>{
-      const todas = g.labores.flatMap(l=>l.muestras||[]);
-      const r = resumenLabor(g.especie, todas);
-      const kgs = g.labores.map(l=>kgHa(l.especie, resumenLabor(l.especie,l.muestras||[]), l.densidad, l.pesoMedio)).filter(v=>v!==null);
-      const kgProm = kgs.length ? kgs.reduce((s,v)=>s+v,0)/kgs.length : null;
-      const uva = g.especie==='uva';
-      return `<div class="varcard"><div class="vname">${icoEsp(g.especie)} ${esc(g.variedad)}</div>
-        <div style="font-size:12px;color:var(--muted);">${nombreEsp(g.especie)} · ${g.labores.length} labor(es) · ${new Set(g.labores.map(l=>l.cuartelId)).size} cuartel(es)</div>
-        <div class="vmeta"><div>Plantas<span>${r.n}</span></div><div>${uva?'Racimos':'Frutos'}/planta<span>${fmt(r.prom)}</span></div><div>CV<span>${r.cv===null?'—':fmt(r.cv,0)+'%'}</span></div><div>kg/ha est.<span>${kgProm===null?'—':fmt(kgProm,0)}</span></div></div>
-        ${uva?distBarUva(r):''}</div>`;
-    }).join('') + '</div>';
-  };
-  fT.onchange=draw; fE.onchange=draw; draw();
+  if(prev && temps.includes(prev)) fT.value = prev;
+  const draw = ()=> $('miResumen').innerHTML = tarjetasResumen(ls.filter(c=>c.temporada===fT.value));
+  fT.onchange = draw; draw();
 }
 
-/* ================== EXCEL ================== */
-async function exportarHistorial(filas){
-  if(!filas.length){ alert('No hay datos para exportar con este filtro.'); return; }
-  const labores = filas.map(f=>{
-    const base = {Fecha:f.fecha, Temporada:f.temporada, Especie:nombreEsp(f.especie), Zona:f.zona, Productor:f.productor, Cuartel:f.cuartelNombre, Variedad:f.variedad,
-      'Registrado por':f.usuario||f.responsable||'', Plantas:f.r.n, 'Promedio / planta':round(f.r.prom,1), 'Desv. estándar':round(f.r.de,1), 'CV %':round(f.r.cv,0)};
-    if(f.especie==='uva') Object.assign(base, {'Racimos totales':f.r.total, Conformados:f.r.conformados, Semiconformados:f.r.semiconformados, Paludos:f.r.paludos, 'Pámpanos':f.r.pampanos,
-      '% Conformados':pct(f.r.conformados,f.r.total), '% Semiconformados':pct(f.r.semiconformados,f.r.total), '% Paludos':pct(f.r.paludos,f.r.total), 'Racimos / pámpano':round(f.r.racimosPampano,2)});
-    else base['Frutos totales'] = f.r.total;
-    Object.assign(base, {'Densidad (pl/ha)':f.densidad||'', 'Peso medio (g)':f.pesoMedio||'', 'kg/ha estimado':round(f.kg,0)});
-    return base;
-  });
-  const plantas = [], ingresos = [];
-  filas.forEach(f=> (f.muestras||[]).forEach((m,i)=>{
-    const id = {Fecha:f.fecha, Especie:nombreEsp(f.especie), Productor:f.productor, Cuartel:f.cuartelNombre, Variedad:f.variedad, Hilera:m.hilera, Planta:m.planta};
-    plantas.push(f.especie==='uva'
-      ? {...id, Racimos:m.racimos, Conformados:m.conformados, Semiconformados:m.semiconformados, Paludos:m.paludos, 'Pámpanos':m.pampanos, Ingresos:(m.entradas||[]).length}
-      : {...id, Frutos:m.frutos, Ingresos:(m.entradas||[]).length});
-    (m.entradas||[]).forEach((e,j)=> ingresos.push({...id, '# ingreso':j+1, Hora:e.hora||'', Tipo:etiquetaTipo(e.tipo), Valor:e.valor}));
-  }));
-  await exportarExcel('conteo_frutos.xlsx', [{nombre:'Labores', filas:labores},{nombre:'Plantas', filas:plantas},{nombre:'Ingresos', filas:ingresos}]);
-}
-function round(v,d){ return (v===null||v===undefined||isNaN(v)) ? '' : Number(v.toFixed(d)); }
-function pct(a,b){ return b ? Number((a/b*100).toFixed(1)) : ''; }
-async function exportarExcel(nombreArchivo, hojas){
-  if(typeof ExcelJS==='undefined'){ alert('No se pudo cargar el generador de Excel. Revisa tu conexión.'); return; }
-  const wb = new ExcelJS.Workbook(); wb.creator='Frutea Group'; wb.created=new Date();
-  let logoId = null;
-  try{ const buf = await (await fetch('logo-frutea.png')).arrayBuffer(); logoId = wb.addImage({buffer:buf, extension:'png'}); }catch(e){}
-  hojas.forEach(h=>{
-    const ws = wb.addWorksheet(h.nombre.slice(0,31));
-    const cols = [...new Set(h.filas.flatMap(f=>Object.keys(f)))];
-    if(!cols.length) return;
-    ws.mergeCells(1,1,2,Math.max(cols.length,3)); ws.getRow(1).height=26; ws.getRow(2).height=26;
-    if(logoId!==null) ws.addImage(logoId,{tl:{col:0.15,row:0.15},ext:{width:150,height:50}});
-    const hr = ws.getRow(3); hr.values = cols; hr.height=20;
-    hr.eachCell(c=>{ c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFC2185B'}}; c.font={color:{argb:'FFFFFFFF'},bold:true,size:11}; c.alignment={vertical:'middle',horizontal:'center',wrapText:true}; });
-    h.filas.forEach(f=> ws.addRow(cols.map(k=>f[k] ?? '')));
-    cols.forEach((k,i)=>{ let mx=k.length; h.filas.forEach(f=>mx=Math.max(mx,String(f[k]??'').length)); ws.getColumn(i+1).width=Math.min(Math.max(mx+2,9),40); });
-    ws.views=[{state:'frozen',ySplit:3}];
-  });
-  const blob = new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombreArchivo;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
-}
-
-/* ================== CONEXIÓN ================== */
-function actualizarEstadoConexion(){
-  const el = $('estadoConexion');
-  el.textContent = navigator.onLine ? '🟢 En línea' : '🔴 Sin conexión — guardando localmente';
-  el.className = 'conn-badge ' + (navigator.onLine ? 'conn-online' : 'conn-offline');
-}
-window.addEventListener('online', actualizarEstadoConexion);
-window.addEventListener('offline', actualizarEstadoConexion);
-
-/* ================== AUTENTICACIÓN (mismas cuentas que el Cuaderno de Dardos) ================== */
-function mensajeErrorAuth(e){
-  const c = e && e.code || '';
-  if(c==='auth/invalid-email') return 'Ese correo no es válido.';
-  if(['auth/user-not-found','auth/wrong-password','auth/invalid-credential','auth/invalid-login-credentials'].includes(c)) return 'Correo o contraseña incorrectos.';
-  if(c==='auth/email-already-in-use') return 'Ya existe una cuenta con ese correo (puede ser la del Cuaderno de Dardos: usa esa misma).';
-  if(c==='auth/weak-password') return 'La contraseña debe tener al menos 6 caracteres.';
-  return 'Ocurrió un error: ' + (e && e.message ? e.message : 'intenta nuevamente.');
-}
-function abrirLogin(destino){
-  vistaPendienteLogin = destino || null;
-  $('loginModoIngreso').style.display='block'; $('loginModoCrear').style.display='none';
-  $('loginScreen').style.display='flex';
-}
-$('btnCerrarLogin').addEventListener('click', ()=>{ $('loginScreen').style.display='none'; vistaPendienteLogin=null; });
-$('btnAbrirLogin').addEventListener('click', ()=>abrirLogin(null));
-$('linkCrear').addEventListener('click', e=>{ e.preventDefault(); $('loginModoIngreso').style.display='none'; $('loginModoCrear').style.display='block'; });
-$('linkVolverLogin').addEventListener('click', e=>{ e.preventDefault(); $('loginModoIngreso').style.display='block'; $('loginModoCrear').style.display='none'; });
-async function intentarLogin(){
-  const correo = $('loginUsuario').value.trim(), pass = $('loginPassword').value;
-  if(!correo||!pass){ alert('Ingresa correo y contraseña.'); return; }
-  try{ await auth.signInWithEmailAndPassword(correo, pass); }catch(e){ alert(mensajeErrorAuth(e)); }
-}
-$('btnLogin').addEventListener('click', intentarLogin);
-$('loginPassword').addEventListener('keydown', e=>{ if(e.key==='Enter') intentarLogin(); });
-$('btnCrear').addEventListener('click', async ()=>{
-  const correo = $('crearUsuario').value.trim(), p1 = $('crearPassword').value, p2 = $('crearPassword2').value;
-  if(!correo||!p1){ alert('Ingresa correo y contraseña.'); return; }
-  if(p1!==p2){ alert('Las contraseñas no coinciden.'); return; }
-  try{
-    const cred = await auth.createUserWithEmailAndPassword(correo, p1);
-    await db.collection('usuarios').doc(cred.user.uid).set({correo, nombre: correo.split('@')[0], creadoEn:new Date().toISOString(), puedeCrearUsuarios:false, activo:false, ultimoAcceso:new Date().toISOString()});
-    if(correo!==ADMIN_EMAIL) alert('Cuenta creada. Todavía no puedes registrar datos: el administrador debe autorizarte.');
-  }catch(e){ alert(mensajeErrorAuth(e)); }
-});
-$('linkOlvide').addEventListener('click', async e=>{
-  e.preventDefault();
-  const correo = $('loginUsuario').value.trim();
-  if(!correo){ alert('Primero escribe tu correo arriba y vuelve a tocar este link.'); return; }
-  try{ await auth.sendPasswordResetEmail(correo); alert('Si '+correo+' tiene cuenta, te llegará un correo para elegir una nueva contraseña (revisa spam).'); }
-  catch(e2){ alert(mensajeErrorAuth(e2)); }
-});
-$('btnCerrarSesion').addEventListener('click', async ()=>{
-  if(!confirm('¿Cerrar sesión? No se pierde ningún dato.')) return;
-  await auth.signOut();
-});
-
-async function alCambiarSesion(user){
-  if(!user){
-    usuarioActual=correoActual=uidActual=null; usuarioAutorizado=false; esAdminSecundario=false; cacheCuarteles=null;
-    cuartelActualId=null; muestrasTemp=[]; entradasActuales=[]; laborId=null;
-    $('authAnon').style.display='flex'; $('authLogged').style.display='none';
-    activarVista('v-inicio'); renderInicio();
-    return;
-  }
-  uidActual = user.uid; correoActual = user.email;
-  const ref = db.collection('usuarios').doc(user.uid);
-  let d = null;
-  try{ const doc = await ref.get(); d = doc.exists ? doc.data() : null; }catch(e){}
-  usuarioActual = d ? (d.nombre||d.correo) : user.email.split('@')[0];
-  esAdminSecundario = !!(d && d.esAdminSecundario);
-  usuarioAutorizado = correoActual===ADMIN_EMAIL || (d && d.activo!==false);
-  if(!d) ref.set({correo:user.email, nombre:user.email.split('@')[0], creadoEn:new Date().toISOString(), puedeCrearUsuarios:false, activo:false, ultimoAcceso:new Date().toISOString()},{merge:true}).catch(()=>{});
-  else ref.set({ultimoAcceso:new Date().toISOString()},{merge:true}).catch(()=>{});
-  $('authAnon').style.display='none'; $('authLogged').style.display='flex';
-  $('usuarioBadgeTxt').textContent = (correoActual===ADMIN_EMAIL?'👑 ':'🧑‍🌾 ') + usuarioActual + (usuarioAutorizado?'':' (pendiente)');
-  $('btnGestionUsuarios').style.display = correoActual===ADMIN_EMAIL ? 'inline-block' : 'none';
-  $('loginScreen').style.display='none';
-  const destino = vistaPendienteLogin; vistaPendienteLogin = null;
-  if(destino) irATab(destino); else renderInicio();
-}
-
-/* ---- gestión de usuarios (solo admin principal) ---- */
-$('btnGestionUsuarios').addEventListener('click', ()=>{ $('userMgmtScreen').style.display='flex'; renderUsuarios(); });
-$('btnCerrarMgmt').addEventListener('click', ()=> $('userMgmtScreen').style.display='none');
-async function renderUsuarios(){
-  try{
-    const snap = await db.collection('usuarios').get();
-    const us = snap.docs.map(d=>({uid:d.id, ...d.data()})).sort((a,b)=>(a.activo===false?0:1)-(b.activo===false?0:1));
-    $('listaUsuarios').innerHTML = us.map(u=>{
-      const esAdm = u.correo===ADMIN_EMAIL, act = esAdm || u.activo!==false;
-      return `<div class="user-list-item"><div>${esAdm?'👑':'🧑‍🌾'} <b>${esc(u.nombre||u.correo)}</b> <span style="color:var(--muted);font-size:11px;">${esc(u.correo)}</span></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;"><span style="font-size:12px;">${act?'✅ activo':'⏳ pendiente'}</span>
-        ${esAdm?'':`<button class="icon-edit" onclick="toggleActivo('${u.uid}', ${act})">${act?'desactivar':'✔ activar'}</button>`}</div></div>`;
-    }).join('') || '<div class="empty">Sin usuarios.</div>';
-  }catch(e){ $('listaUsuarios').innerHTML='<div class="empty">No se pudo cargar la lista.</div>'; }
-}
-window.toggleActivo = async (uid, actual)=>{
-  await db.collection('usuarios').doc(uid).set({activo: !actual},{merge:true});
-  renderUsuarios();
-};
-
-/* ================== ARRANQUE ================== */
+/* ================== ARRANQUE: sesión anónima automática (como QC Cosecha) ================== */
 actualizarEstadoConexion();
-pintarEspeciePicker('lc-especie-picker', null, e=>setEspecieConteo(e));
-pintarEspeciePicker('c-especie-picker', null, setEspecieCuartel);
-if(window.__FIREBASE_OK__){
-  auth.onAuthStateChanged(alCambiarSesion);
+pintarNombre();
+pintarEspeciePicker(null, false);
+if(initFirebase()){
+  const anon = ()=> auth.signInAnonymously().catch(e=>{
+    console.warn('Sin sesión todavía', e.code);
+    $('bannerConexion').style.display='block';
+    $('bannerConexion').textContent = 'Primera vez en este teléfono: necesitas señal un momento para conectar con la base de datos. Después funciona sin señal.';
+  });
+  window.addEventListener('online', ()=>{ if(!uidActual) anon(); });
+  auth.onAuthStateChanged(async u=>{
+    if(!u){ anon(); return; }
+    uidActual = u.uid;
+    $('bannerConexion').style.display='none';
+    pedirNombre(false);
+    await abrirTabConteo();
+  });
 } else {
-  document.querySelector('.wrap').insertAdjacentHTML('afterbegin','<div class="note-box" style="margin-top:16px;">No se pudo conectar con Firebase. Revisa tu conexión a internet y recarga la página.</div>');
+  $('bannerConexion').style.display='block';
+  $('bannerConexion').textContent = 'No se pudo conectar con Firebase. Revisa la señal y vuelve a abrir la app.';
 }
-if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
 </body>
 </html>

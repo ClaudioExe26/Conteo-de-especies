@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conteo de Frutos — Administración</title>
+<meta name="theme-color" content="#3B0F30">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="comun.js"></script>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginScreen" style="display:none;">
+  <div class="login-card">
+    <img src="logo-frutea.png" alt="Frutea" class="logo-img">
+    <h1>Administración</h1>
+    <p class="sub">Conteo de Frutos · solo administradores.</p>
+    <label>Correo electrónico</label>
+    <input type="email" id="loginUsuario" autocomplete="username">
+    <label>Contraseña</label>
+    <input type="password" id="loginPassword" autocomplete="current-password">
+    <div class="actions"><button class="btn btn-primary" id="btnLogin" style="width:100%;">Ingresar →</button></div>
+    <p class="login-swap"><a href="#" id="linkOlvide">¿Olvidaste tu contraseña?</a></p>
+    <p class="login-swap" id="loginError" style="color:var(--cherry);"></p>
+  </div>
+</div>
+
+<div id="appRoot" style="display:none;">
+<header class="top">
+  <div class="inner">
+    <h1>🍇 Conteo de Frutos · Admin</h1>
+    <span id="estadoConexion" class="conn-badge conn-online">🟢 En línea</span>
+    <div class="user-badge"><span id="usuarioBadgeTxt">👑 —</span><button id="btnCerrarSesion">Cerrar sesión</button></div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-view="v-resumen" class="active">Resumen</button>
+  <button data-view="v-labores">Labores</button>
+  <button data-view="v-cuarteles">Cuarteles</button>
+</nav>
+
+<div class="wrap">
+
+  <!-- RESUMEN -->
+  <section id="v-resumen" class="view active">
+    <div class="card">
+      <h2>Resumen de la temporada</h2>
+      <p class="sub">Todas las labores de todos los trabajadores: promedio por planta y kg/ha estimado por especie y variedad.</p>
+      <div class="filter-row">
+        <div class="field" style="margin:0;min-width:160px;"><label>Temporada</label><select id="resTemporada"></select></div>
+        <div class="field" style="margin:0;min-width:160px;"><label>Especie</label><select id="resEspecie"></select></div>
+        <div class="field" style="margin:0;min-width:160px;"><label>Productor</label><select id="resProductor"></select></div>
+      </div>
+      <div id="resumenTarjetas"></div>
+    </div>
+  </section>
+
+  <!-- LABORES -->
+  <section id="v-labores" class="view">
+    <div class="card">
+      <h2>Labores de conteo</h2>
+      <p class="sub">Lo que han enviado los trabajadores. Las correcciones las hace quien contó, desde su teléfono; aquí puedes ver el detalle, borrar y exportar.</p>
+      <div class="filter-row">
+        <select id="hFiltroEsp"></select>
+        <select id="hFiltroProd"></select>
+        <select id="hFiltroVar"></select>
+        <select id="hFiltroTemp"></select>
+        <select id="hFiltroResp"></select>
+        <button class="btn btn-secondary" id="btnExportar">📥 Exportar a Excel</button>
+      </div>
+      <div id="histTable" class="scroll-x"></div>
+    </div>
+  </section>
+
+  <!-- CUARTELES -->
+  <section id="v-cuarteles" class="view">
+    <div class="card">
+      <h2 id="cuartelFormTitle">Nuevo cuartel</h2>
+      <p class="sub">Los trabajadores solo pueden contar en los cuarteles que crees aquí.</p>
+      <div class="field" style="max-width:380px;"><label>Editar cuartel existente</label><select id="pickCuartel"><option value="">— Nuevo cuartel —</option></select></div>
+      <label>Especie</label>
+      <div class="especie-picker" id="c-especie-picker"></div>
+      <div class="grid">
+        <div class="field"><label>Productor / Campo</label><input type="text" id="c-productor" list="dl-productores" placeholder="Ej: Fundo El Parrón"><datalist id="dl-productores"></datalist></div>
+        <div class="field"><label>Zona</label><input type="text" id="c-zona" placeholder="Ej: Rengo, San Fernando"></div>
+        <div class="field"><label>Variedad</label><input type="text" id="c-variedad" list="dl-variedades-c" placeholder="Elige o escribe"><datalist id="dl-variedades-c"></datalist></div>
+        <div class="field"><label>Nombre del cuartel</label><input type="text" id="c-nombre" placeholder="Ej: Cuartel 4"></div>
+        <div class="field"><label>Año de plantación</label><input type="number" id="c-anioplant" placeholder="2018"></div>
+        <div class="field"><label>Hectáreas</label><input type="number" step="0.01" id="c-hectareas" placeholder="1.0"></div>
+        <div class="field"><label>Dist. entre hileras (m)</label><input type="number" step="0.1" id="c-disthilera"></div>
+        <div class="field"><label>Dist. entre plantas (m)</label><input type="number" step="0.1" id="c-distplanta"></div>
+        <div class="field"><label>Densidad (pl/ha) — opcional</label><input type="number" id="c-densidadmanual" placeholder="Se calcula sola"></div>
+      </div>
+      <div id="c-sugerencia" class="suggest-box"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btnGuardarCuartel">Guardar cuartel</button>
+        <button class="btn btn-secondary" id="btnLimpiarCuartel">Limpiar / nuevo</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Cuarteles</h2>
+      <p class="sub">Un cuartel "oculto" deja de aparecer a los trabajadores, pero sus labores se conservan.</p>
+      <div class="filter-row">
+        <select id="cuFiltroEsp"></select>
+        <select id="cuFiltroProd"></select>
+      </div>
+      <div id="listaCuarteles" class="scroll-x"></div>
+    </div>
+  </section>
+
+  <footer class="foot">Frutea Group · Conteo de Frutos · Administración</footer>
+</div>
+</div>
+
+<script>
+let correoActual = null;
+let cacheLabores = null;
+
+async function listLabores(force){
+  if(cacheLabores && !force) return cacheLabores;
+  try{ const s = await db.collection(COL_CONTEOS).get(); cacheLabores = s.docs.map(d=>d.data()); }
+  catch(e){ console.error(e); alert('No se pudieron leer las labores. ¿Están publicadas las reglas de Firestore?'); cacheLabores = []; }
+  return cacheLabores;
+}
+const opcionesEsp = (todas='Todas las especies') => `<option value="">${todas}</option>` + Object.entries(ESPECIES).map(([k,e])=>`<option value="${k}">${e.ico} ${e.nombre}</option>`).join('');
+const opciones = (lista, todas) => `<option value="">${todas}</option>` + lista.map(v=>`<option>${esc(v)}</option>`).join('');
+function rellenar(sel, html){ const prev = sel.value; sel.innerHTML = html; if([...sel.options].some(o=>o.value===prev)) sel.value = prev; }
+
+/* ================== NAVEGACIÓN ================== */
+function activarVista(view){
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('active', x.dataset.view===view));
+  document.querySelectorAll('section.view').forEach(x=>x.classList.toggle('active', x.id===view));
+  if(view==='v-resumen') renderResumen();
+  if(view==='v-labores') renderLabores();
+  if(view==='v-cuarteles'){ limpiarFormCuartel(); renderCuarteles(); }
+}
+document.querySelectorAll('nav.tabs button').forEach(b=> b.addEventListener('click', ()=>activarVista(b.dataset.view)));
+
+/* ================== RESUMEN ================== */
+async function renderResumen(){
+  const ls = await listLabores(true);
+  const temps = [...new Set(ls.map(c=>c.temporada).filter(Boolean))].sort().reverse();
+  rellenar($('resTemporada'), temps.length ? temps.map(t=>`<option>${esc(t)}</option>`).join('') : '<option value="">—</option>');
+  rellenar($('resEspecie'), opcionesEsp('Todas'));
+  rellenar($('resProductor'), opciones([...new Set(ls.map(l=>l.productor).filter(Boolean))].sort(), 'Todos'));
+  const draw = ()=> $('resumenTarjetas').innerHTML = tarjetasResumen(ls.filter(c=>c.temporada===$('resTemporada').value &&
+      (!$('resEspecie').value||c.especie===$('resEspecie').value) && (!$('resProductor').value||c.productor===$('resProductor').value)));
+  ['resTemporada','resEspecie','resProductor'].forEach(id=>$(id).onchange=draw);
+  draw();
+}
+
+/* ================== LABORES ================== */
+async function renderLabores(){
+  const ls = (await listLabores(true)).sort((a,b)=>((b.fecha||'')+(b.actualizadoEn||'')).localeCompare((a.fecha||'')+(a.actualizadoEn||'')));
+  rellenar($('hFiltroEsp'), opcionesEsp());
+  rellenar($('hFiltroProd'), opciones([...new Set(ls.map(l=>l.productor).filter(Boolean))].sort(), 'Todos los productores'));
+  rellenar($('hFiltroVar'), opciones([...new Set(ls.map(l=>l.variedad).filter(Boolean))].sort(), 'Todas las variedades'));
+  rellenar($('hFiltroTemp'), opciones([...new Set(ls.map(l=>l.temporada).filter(Boolean))].sort().reverse(), 'Todas las temporadas'));
+  rellenar($('hFiltroResp'), opciones([...new Set(ls.map(l=>l.responsable).filter(Boolean))].sort(), 'Todos los responsables'));
+  let filt = [];
+  const draw = ()=>{
+    const f = id=>$(id).value;
+    filt = ls.filter(l=>(!f('hFiltroEsp')||l.especie===f('hFiltroEsp')) && (!f('hFiltroProd')||l.productor===f('hFiltroProd')) &&
+      (!f('hFiltroVar')||l.variedad===f('hFiltroVar')) && (!f('hFiltroTemp')||l.temporada===f('hFiltroTemp')) && (!f('hFiltroResp')||l.responsable===f('hFiltroResp')));
+    if(!filt.length){ $('histTable').innerHTML='<div class="empty">No hay labores para este filtro.</div>'; return; }
+    $('histTable').innerHTML = '<table><thead><tr><th>Fecha</th><th>Especie</th><th>Productor</th><th>Cuartel</th><th>Variedad</th><th>Responsable</th><th>Plantas</th><th>Prom./planta</th><th>CV</th><th>% Conf.</th><th>kg/ha est.</th><th></th></tr></thead><tbody>' +
+      filt.map(l=>{ const r = resumenLabor(l.especie, l.muestras||[]); const kg = kgHa(l.especie, r, l.densidad, l.pesoMedio);
+        return `<tr><td class="txt">${l.fecha||'—'}</td><td class="txt"><span class="chip-esp">${icoEsp(l.especie)} ${nombreEsp(l.especie)}</span></td><td class="txt">${esc(l.productor||'—')}</td><td class="txt">${esc(l.cuartelNombre||'—')}</td><td class="txt">${esc(l.variedad)}</td><td class="txt">${esc(l.responsable||'—')}</td>
+        <td>${r.n}</td><td><b>${fmt(r.prom)}</b> ${l.especie==='uva'?'rac.':'fr.'}</td><td>${r.cv===null?'—':fmt(r.cv,0)+'%'}</td>
+        <td>${l.especie==='uva'&&r.total?fmt(r.conformados/r.total*100,0)+'%':'—'}</td><td>${kg===null?'—':fmt(kg,0)}</td>
+        <td style="white-space:nowrap;"><button class="icon-edit" onclick="verLabor('${l.id}')">ver</button><button class="icon-del" onclick="borrarLabor('${l.id}')">borrar</button></td></tr>`; }).join('') +
+      '</tbody></table>';
+  };
+  ['hFiltroEsp','hFiltroProd','hFiltroVar','hFiltroTemp','hFiltroResp'].forEach(id=>$(id).onchange=draw);
+  $('btnExportar').onclick = ()=> exportarLabores(filt, 'conteo_frutos_' + fechaLocalHoy() + '.xlsx');
+  draw();
+}
+window.verLabor = async id=>{ const l = (await listLabores()).find(x=>x.id===id); if(l) abrirModal('Detalle de la labor', htmlDetalleLabor(l)); };
+window.borrarLabor = async id=>{
+  const l = (await listLabores()).find(x=>x.id===id); if(!l) return;
+  if(!confirm(`¿Borrar la labor del ${l.fecha} (${l.cuartelNombre}, ${l.responsable||'sin responsable'})? No se puede deshacer.`)) return;
+  if(await escrituraOffline(()=>db.collection(COL_CONTEOS).doc(id).delete())) renderLabores();
+  else alert('No se pudo borrar.');
+};
+
+/* ================== CUARTELES ================== */
+let cuEspecieSel = null;
+function setEspecieCuartel(esp){
+  cuEspecieSel = esp;
+  $('c-especie-picker').innerHTML = Object.entries(ESPECIES).map(([k,e])=>
+    `<button type="button" class="especie-btn ${k===esp?'active':''}" data-esp="${k}"><span class="ico">${e.ico}</span>${e.nombre}</button>`).join('');
+  $('c-especie-picker').querySelectorAll('.especie-btn').forEach(b=> b.addEventListener('click', ()=> setEspecieCuartel(b.dataset.esp)));
+  $('dl-variedades-c').innerHTML = (ESPECIES[esp]?.variedades||[]).map(v=>`<option value="${esc(v)}">`).join('');
+  if(esp==='pera' && !$('c-variedad').value) $('c-variedad').value = "Packham's Triumph";
+}
+function limpiarFormCuartel(){
+  ['c-productor','c-zona','c-variedad','c-nombre','c-anioplant','c-hectareas','c-disthilera','c-distplanta','c-densidadmanual'].forEach(id=>$(id).value='');
+  $('pickCuartel').value=''; $('cuartelFormTitle').textContent='Nuevo cuartel';
+  setEspecieCuartel(null); actualizarSugerenciaCuartel();
+}
+function actualizarSugerenciaCuartel(){
+  const ha = parseFloat($('c-hectareas').value);
+  const dens = densidadDe({disthilera:$('c-disthilera').value, distplanta:$('c-distplanta').value, densidadmanual:$('c-densidadmanual').value});
+  $('c-sugerencia').innerHTML = ha ? `Cuartel de <b>${ha} ha</b>${dens?' · densidad <b>'+dens+' pl/ha</b>':''}: se sugiere contar al menos <b>${sugerirPlantas(ha)} plantas</b>.` : '';
+}
+['c-hectareas','c-disthilera','c-distplanta','c-densidadmanual'].forEach(id=>$(id).addEventListener('input', actualizarSugerenciaCuartel));
+$('pickCuartel').addEventListener('change', async e=>{
+  const c = await getCuartel(e.target.value);
+  if(!c){ limpiarFormCuartel(); return; }
+  setEspecieCuartel(c.especie);
+  ['productor','zona','variedad','nombre','anioplant','hectareas','disthilera','distplanta','densidadmanual'].forEach(k=> $('c-'+k).value = c[k]||'');
+  $('cuartelFormTitle').textContent='Editando: '+c.nombre;
+  actualizarSugerenciaCuartel();
+});
+$('btnLimpiarCuartel').addEventListener('click', limpiarFormCuartel);
+$('btnGuardarCuartel').addEventListener('click', async ()=>{
+  if(!cuEspecieSel){ alert('Elige la especie del cuartel.'); return; }
+  const nombre = $('c-nombre').value.trim(), variedad = $('c-variedad').value.trim();
+  if(!nombre || !variedad){ alert('Ingresa nombre del cuartel y variedad.'); return; }
+  const idEdit = $('pickCuartel').value;
+  const existente = idEdit ? await getCuartel(idEdit) : null;
+  const c = {
+    id: idEdit || nuevoId('cf'), especie: cuEspecieSel,
+    productor: $('c-productor').value.trim(), zona: $('c-zona').value.trim(), variedad, nombre,
+    anioplant: $('c-anioplant').value, hectareas: $('c-hectareas').value,
+    disthilera: $('c-disthilera').value, distplanta: $('c-distplanta').value, densidadmanual: $('c-densidadmanual').value,
+    activo: existente ? existente.activo !== false : true,
+    creadoPor: existente?.creadoPor || correoActual, actualizadoEn: new Date().toISOString()
+  };
+  cacheCuarteles = null;
+  if(await escrituraOffline(()=>db.collection(COL_CUARTELES).doc(c.id).set(c))){ alert('Cuartel guardado.'); limpiarFormCuartel(); renderCuarteles(); }
+  else alert('No se pudo guardar el cuartel.');
+});
+async function renderCuarteles(){
+  const l = await listCuarteles(true);
+  const prods = [...new Set(l.map(c=>c.productor).filter(Boolean))].sort();
+  $('pickCuartel').innerHTML = '<option value="">— Nuevo cuartel —</option>' +
+    l.slice().sort((a,b)=>(a.especie+a.productor+a.nombre).localeCompare(b.especie+b.productor+b.nombre))
+     .map(c=>`<option value="${c.id}">${icoEsp(c.especie)} ${esc(c.productor||'s/n')} · ${esc(c.nombre)} — ${esc(c.variedad)}</option>`).join('');
+  $('dl-productores').innerHTML = prods.map(p=>`<option value="${esc(p)}">`).join('');
+  rellenar($('cuFiltroEsp'), opcionesEsp());
+  rellenar($('cuFiltroProd'), opciones(prods, 'Todos los productores'));
+  const draw = ()=>{
+    const f = l.filter(c=>(!$('cuFiltroEsp').value||c.especie===$('cuFiltroEsp').value)&&(!$('cuFiltroProd').value||c.productor===$('cuFiltroProd').value))
+               .sort((a,b)=>(a.especie+a.productor+a.nombre).localeCompare(b.especie+b.productor+b.nombre));
+    if(!f.length){ $('listaCuarteles').innerHTML='<div class="empty">No hay cuarteles para este filtro.</div>'; return; }
+    $('listaCuarteles').innerHTML = '<table><thead><tr><th>Especie</th><th>Productor</th><th>Cuartel</th><th>Variedad</th><th>ha</th><th>pl/ha</th><th>Estado</th><th></th></tr></thead><tbody>' +
+      f.map(c=>`<tr style="${c.activo===false?'opacity:.5':''}"><td class="txt"><span class="chip-esp">${icoEsp(c.especie)} ${nombreEsp(c.especie)}</span></td><td class="txt">${esc(c.productor||'—')}</td><td class="txt">${esc(c.nombre)}</td><td class="txt">${esc(c.variedad)}</td><td>${c.hectareas||'—'}</td><td>${densidadDe(c)||'—'}</td>
+        <td class="txt">${c.activo===false?'oculto':'visible'}</td>
+        <td style="white-space:nowrap;"><button class="icon-edit" onclick="editarCuartel('${c.id}')">editar</button><button class="icon-edit" style="margin-left:8px;" onclick="toggleCuartel('${c.id}')">${c.activo===false?'mostrar':'ocultar'}</button><button class="icon-del" onclick="borrarCuartel('${c.id}')">borrar</button></td></tr>`).join('') +
+      '</tbody></table>';
+  };
+  $('cuFiltroEsp').onchange = draw; $('cuFiltroProd').onchange = draw; draw();
+}
+window.editarCuartel = id=>{ $('pickCuartel').value=id; $('pickCuartel').dispatchEvent(new Event('change')); window.scrollTo({top:0,behavior:'smooth'}); };
+window.toggleCuartel = async id=>{
+  const c = await getCuartel(id); if(!c) return;
+  cacheCuarteles = null;
+  await escrituraOffline(()=>db.collection(COL_CUARTELES).doc(id).set({activo: c.activo===false}, {merge:true}));
+  renderCuarteles();
+};
+window.borrarCuartel = async id=>{
+  if((await listLabores(true)).some(l=>l.cuartelId===id)){ alert('Este cuartel tiene labores guardadas. Puedes ocultarlo en vez de borrarlo.'); return; }
+  if(!confirm('¿Borrar este cuartel?')) return;
+  cacheCuarteles = null;
+  await escrituraOffline(()=>db.collection(COL_CUARTELES).doc(id).delete());
+  renderCuarteles();
+};
+
+/* ================== LOGIN (solo administradores) ================== */
+function mensajeErrorAuth(e){
+  const c = e && e.code || '';
+  if(c==='auth/invalid-email') return 'Ese correo no es válido.';
+  if(['auth/user-not-found','auth/wrong-password','auth/invalid-credential','auth/invalid-login-credentials'].includes(c)) return 'Correo o contraseña incorrectos.';
+  return 'Ocurrió un error: ' + (e && e.message ? e.message : 'intenta nuevamente.');
+}
+async function intentarLogin(){
+  $('loginError').textContent='';
+  const correo = $('loginUsuario').value.trim(), pass = $('loginPassword').value;
+  if(!correo||!pass){ $('loginError').textContent='Ingresa correo y contraseña.'; return; }
+  if(!esAdminEmail(correo)){ $('loginError').textContent='Este acceso es solo para administradores.'; return; }
+  try{ await auth.signInWithEmailAndPassword(correo, pass); }catch(e){ $('loginError').textContent = mensajeErrorAuth(e); }
+}
+$('btnLogin').addEventListener('click', intentarLogin);
+$('loginPassword').addEventListener('keydown', e=>{ if(e.key==='Enter') intentarLogin(); });
+$('linkOlvide').addEventListener('click', async e=>{
+  e.preventDefault();
+  const correo = $('loginUsuario').value.trim();
+  if(!correo){ $('loginError').textContent='Escribe tu correo arriba y vuelve a tocar el link.'; return; }
+  try{ await auth.sendPasswordResetEmail(correo); alert('Te llegará un correo para elegir una nueva contraseña (revisa spam).'); }
+  catch(e2){ $('loginError').textContent = mensajeErrorAuth(e2); }
+});
+$('btnCerrarSesion').addEventListener('click', async ()=>{ if(confirm('¿Cerrar sesión?')) await auth.signOut(); });
+
+actualizarEstadoConexion();
+if(initFirebase()){
+  auth.onAuthStateChanged(u=>{
+    const ok = u && !u.isAnonymous && esAdminEmail(u.email);
+    if(u && !ok && !u.isAnonymous){ $('loginError').textContent='Esta cuenta no es de administrador.'; auth.signOut(); }
+    $('loginScreen').style.display = ok ? 'none' : 'flex';
+    $('appRoot').style.display = ok ? 'block' : 'none';
+    if(ok){ correoActual = u.email; $('usuarioBadgeTxt').textContent = '👑 ' + u.email; cacheLabores = null; cacheCuarteles = null; activarVista('v-resumen'); }
+  });
+} else {
+  document.body.insertAdjacentHTML('afterbegin','<div class="note-box" style="margin:16px;">No se pudo conectar con Firebase. Revisa tu conexión y recarga.</div>');
+}
+</script>
+</body>
+</html>
