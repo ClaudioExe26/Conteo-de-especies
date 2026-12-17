@@ -118,6 +118,27 @@
         </div>
       </div>
 
+      <!-- BAYAS POR RACIMO (solo uva de mesa) -->
+      <div class="stepview" id="cstep-bayas">
+        <h2 style="margin-bottom:2px;" id="bayasPlantaTxt"></h2>
+        <p class="sub" style="margin-bottom:10px;">Ahora elige 5 racimos de esta planta y cuenta <b>todas las bayas</b> de cada uno.</p>
+        <div class="bayas-progreso"><span id="bayasContador">0/5</span><small>racimos con bayas contadas</small></div>
+        <div class="progress-bar"><div class="fill" id="bayasFill" style="width:0%"></div></div>
+        <div id="bayasEntrada">
+          <label id="bayasLbl" style="margin-top:12px;">Bayas del racimo 1</label>
+          <div class="counter-line">
+            <input type="number" id="in-bayas" class="counter-line-input" placeholder="0" inputmode="numeric" min="0">
+            <button class="counter-line-plus" id="btnGuardarRacimo" style="flex:0 0 auto;padding:0 16px;font-size:16px;">Guardar ✔</button>
+          </div>
+        </div>
+        <div id="listaBayas"></div>
+        <div class="actions">
+          <button class="btn btn-secondary" id="btnVolverRacimos">← Volver al conteo de racimos</button>
+          <button class="btn btn-primary" id="btnBayasListo">Ver resumen de la planta →</button>
+        </div>
+        <p class="login-swap" style="text-align:left;"><a href="#" id="linkOmitirBayas">Esta planta no tiene 5 racimos para contar bayas</a></p>
+      </div>
+
       <!-- REVISIÓN DE PLANTA -->
       <div class="stepview" id="cstep-revision">
         <h2>Revisar planta antes de confirmar</h2>
@@ -179,7 +200,7 @@ let nombreTrabajador = '';
 try{ nombreTrabajador = localStorage.getItem('cf_nombre') || ''; }catch(e){}
 
 let especieActual = null, cuartelActualId = null, laborId = null, editandoLabor = false;
-let muestrasTemp = [], entradasActuales = [], editandoMuestraIndex = null, promedioHistSesion = undefined;
+let muestrasTemp = [], entradasActuales = [], bayasActuales = [], editandoMuestraIndex = null, promedioHistSesion = undefined;
 let cacheMisLabores = null;
 
 /* ================== FIRESTORE (solo lo propio) ================== */
@@ -267,7 +288,7 @@ $('lc-fecha').addEventListener('change', ()=>{ const t = temporadaDesdeFecha($('
 
 async function iniciarNuevaLabor(esp){
   especieActual = esp||null; cuartelActualId = null; laborId = null; editandoLabor = false;
-  muestrasTemp = []; entradasActuales = []; editandoMuestraIndex = null; promedioHistSesion = undefined;
+  muestrasTemp = []; entradasActuales = []; bayasActuales = []; editandoMuestraIndex = null; promedioHistSesion = undefined;
   $('lc-fecha').value = fechaLocalHoy();
   $('lc-temporada').value = temporadaDesdeFecha($('lc-fecha').value);
   $('lc-responsable').value = nombreTrabajador||'';
@@ -303,10 +324,10 @@ function renderTablaMuestras(c){
   if(!muestrasTemp.length){ $('tablaMuestras').innerHTML = '<div class="empty">Aún no hay plantas en esta labor.</div>'; }
   else {
     let h = '<table><thead><tr><th>#</th><th>Hilera</th><th>Planta</th>' + (uva
-      ? '<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th>' : '<th>Frutos</th>') + '<th>Ingresos</th><th></th></tr></thead><tbody>';
+      ? '<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th><th>Bayas/rac.</th>' : '<th>Frutos</th>') + '<th>Ingresos</th><th></th></tr></thead><tbody>';
     muestrasTemp.forEach((m,i)=>{
       h += `<tr><td>${i+1}</td><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td>` + (uva
-        ? `<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td>`
+        ? `<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td><td>${promBayas(m)===null?'—':fmt(promBayas(m))+' <small>('+bayasDe(m).length+')</small>'}</td>`
         : `<td><b>${m.frutos}</b></td>`) +
         `<td>${(m.entradas||[]).length}</td><td style="white-space:nowrap;"><button class="icon-edit" onclick="revisarMuestra(${i})">editar</button><button class="icon-del" onclick="quitarMuestra(${i})">quitar</button></td></tr>`;
     });
@@ -331,7 +352,7 @@ $('btnPaso2').addEventListener('click', ()=>{
   if(hilera==='' || planta===''){ alert('Indica hilera y planta.'); return; }
   const dup = muestrasTemp.findIndex(m=>String(m.hilera)===String(hilera) && String(m.planta)===String(planta));
   if(dup>=0 && !confirm(`La hilera ${hilera} / planta ${planta} ya está en esta labor. ¿Contarla de nuevo como otra planta? (Cancelar para no duplicar; usa "editar" en la tabla)`)) return;
-  editandoMuestraIndex = null; entradasActuales = [];
+  editandoMuestraIndex = null; entradasActuales = []; bayasActuales = [];
   $('editandoPlantaAviso').style.display='none';
   abrirPaso3();
 });
@@ -393,16 +414,76 @@ $('btnVolverPaso2').addEventListener('click', async ()=>{
 });
 $('btnCerrarPlanta').addEventListener('click', ()=>{
   if(!entradasActuales.length){ alert('Agrega al menos un dato antes de cerrar la planta.'); return; }
+  if(especieActual==='uva'){ mostrarBayas(); return; }
+  mostrarRevision();
+});
+
+/* ---------- BAYAS POR RACIMO (uva de mesa) ---------- */
+function mostrarBayas(){
+  const t = totalesDeEntradas('uva', entradasActuales);
+  $('bayasPlantaTxt').innerHTML = `🍇 Hilera <b>${esc($('m-hilera').value)}</b> · Planta <b>${esc($('m-planta').value)}</b> · ${t.racimos} racimos`;
+  renderBayas();
+  document.querySelectorAll('#v-conteo .stepview').forEach(s=>s.classList.remove('active'));
+  $('cstep-bayas').classList.add('active');
+  window.scrollTo({top:0});
+  if(bayasActuales.length < RACIMOS_BAYAS) setTimeout(()=>$('in-bayas').focus(), 60);
+}
+function renderBayas(){
+  const n = bayasActuales.length;
+  $('bayasContador').textContent = `${n}/${RACIMOS_BAYAS}`;
+  $('bayasFill').style.width = Math.min(100, n/RACIMOS_BAYAS*100)+'%';
+  $('bayasEntrada').style.display = n >= RACIMOS_BAYAS ? 'none' : '';
+  $('bayasLbl').textContent = `Bayas del racimo ${n+1}`;
+  $('btnBayasListo').disabled = n < RACIMOS_BAYAS;
+  $('btnBayasListo').style.opacity = n < RACIMOS_BAYAS ? .45 : 1;
+  $('listaBayas').innerHTML = n ? bayasActuales.map((v,i)=>`
+    <div class="entrada-item">
+      <div><span class="tag-tipo bg-conformados">Racimo ${i+1}</span><span class="val">${v}</span> <span class="hora">bayas</span></div>
+      <div style="white-space:nowrap;"><button class="icon-edit" onclick="editarBaya(${i})">editar</button><button class="icon-del" onclick="quitarBaya(${i})">quitar</button></div>
+    </div>`).join('') + (n>=2 ? `<div class="sub" style="margin:6px 2px 0;">Promedio: <b>${fmt(bayasActuales.reduce((s,v)=>s+v,0)/n)}</b> bayas por racimo</div>` : '')
+    : '';
+}
+function guardarRacimo(){
+  const v = parseInt($('in-bayas').value, 10);
+  if(isNaN(v) || v<=0){ alert('Escribe cuántas bayas tiene el racimo.'); $('in-bayas').focus(); return; }
+  if(bayasActuales.length >= RACIMOS_BAYAS) return;
+  bayasActuales.push(v);
+  $('in-bayas').value='';
+  renderBayas(); persistirBorrador();
+  if(bayasActuales.length >= RACIMOS_BAYAS) mostrarRevision();   // 5/5 → pasa directo al resumen de la planta
+  else $('in-bayas').focus();
+}
+$('btnGuardarRacimo').addEventListener('click', guardarRacimo);
+$('in-bayas').addEventListener('keydown', e=>{ if(e.key==='Enter') guardarRacimo(); });
+window.quitarBaya = i=>{ bayasActuales.splice(i,1); renderBayas(); persistirBorrador(); };
+// igual que con los racimos: el valor vuelve al casillero para corregirlo
+window.editarBaya = i=>{ const v = bayasActuales[i]; bayasActuales.splice(i,1); renderBayas(); $('in-bayas').value = v; $('in-bayas').focus(); persistirBorrador(); };
+$('btnBayasListo').addEventListener('click', ()=>{ if(bayasActuales.length >= RACIMOS_BAYAS) mostrarRevision(); });
+$('btnVolverRacimos').addEventListener('click', ()=>{ $('cstep-bayas').classList.remove('active'); $('cstep-3').classList.add('active'); });
+$('linkOmitirBayas').addEventListener('click', e=>{
+  e.preventDefault();
+  const n = bayasActuales.length;
+  if(!confirm(n ? `Solo llevas ${n} de ${RACIMOS_BAYAS} racimos con bayas contadas. ¿Cerrar la planta así?` : '¿Cerrar la planta sin contar bayas?')) return;
+  mostrarRevision();
+});
+
+function mostrarRevision(){
   const t = totalesDeEntradas(especieActual, entradasActuales);
-  $('revisionPlantaTxt').innerHTML = `Hilera <b>${esc($('m-hilera').value)}</b> · Planta <b>${esc($('m-planta').value)}</b>`;
+  $('revisionPlantaTxt').innerHTML = `Hilera <b>${esc($('m-hilera').value)}</b> · Planta <b>${esc($('m-planta').value)}</b>` +
+    (especieActual==='uva' ? ` · <b>${t.racimos} racimos totales</b>` : '');
   $('resumenRevision').innerHTML = especieActual==='uva'
     ? `<div class="box big"><div class="v">${t.racimos}</div><div class="l">racimos</div></div>` + Object.keys(CATS_UVA).map(k=>`<div class="box"><div class="v">${t[k]}</div><div class="l">${CATS_UVA[k].lbl}s</div></div>`).join('')
     : `<div class="box big"><div class="v">${t.frutos}</div><div class="l">frutos totales</div></div><div class="box"><div class="v">${entradasActuales.length}</div><div class="l">ingresos</div></div>`;
   $('tablaRevision').innerHTML = '<table><thead><tr><th>#</th><th>Hora</th><th>Tipo</th><th>Valor</th></tr></thead><tbody>' +
-    entradasActuales.map((e,i)=>`<tr><td>${i+1}</td><td>${e.hora||''}</td><td class="txt">${etiquetaTipo(e.tipo)}</td><td>${e.valor}</td></tr>`).join('') + '</tbody></table>';
-  $('cstep-3').classList.remove('active');
+    entradasActuales.map((e,i)=>`<tr><td>${i+1}</td><td>${e.hora||''}</td><td class="txt">${etiquetaTipo(e.tipo)}</td><td>${e.valor}</td></tr>`).join('') + '</tbody></table>' +
+    (especieActual==='uva' ? `<h2 style="font-size:14px;margin-top:16px;">Bayas de los racimos contados</h2>` + (bayasActuales.length
+      ? '<table><thead><tr><th>Racimo</th><th>Bayas</th></tr></thead><tbody>' + bayasActuales.map((v,i)=>`<tr><td>${i+1}</td><td>${v}</td></tr>`).join('') +
+        `<tr><td class="txt"><b>Promedio</b></td><td><b>${fmt(bayasActuales.reduce((s,v)=>s+v,0)/bayasActuales.length)}</b></td></tr></tbody></table>`
+      : '<div class="empty" style="padding:10px;">Sin conteo de bayas en esta planta.</div>') : '');
+  document.querySelectorAll('#v-conteo .stepview').forEach(s=>s.classList.remove('active'));
   $('cstep-revision').classList.add('active');
-});
+  window.scrollTo({top:0});
+}
 $('btnSeguirContando').addEventListener('click', ()=>{ $('cstep-revision').classList.remove('active'); $('cstep-3').classList.add('active'); });
 
 async function promedioHistorico(cuartel){
@@ -423,9 +504,10 @@ $('btnConfirmarPlanta').addEventListener('click', async ()=>{
     }
   }
   const muestra = {hilera: $('m-hilera').value, planta: $('m-planta').value, ...t, entradas: [...entradasActuales]};
+  if(especieActual==='uva'){ muestra.bayas = [...bayasActuales]; muestra.bayasProm = bayasActuales.length ? Math.round(bayasActuales.reduce((s,v)=>s+v,0)/bayasActuales.length*10)/10 : null; }
   if(editandoMuestraIndex!==null){ muestrasTemp[editandoMuestraIndex] = muestra; editandoMuestraIndex = null; }
   else muestrasTemp.push(muestra);
-  entradasActuales = [];
+  entradasActuales = []; bayasActuales = [];
   const pl = parseInt($('m-planta').value,10);
   $('m-planta').value = isNaN(pl) ? '' : pl+1;
   $('editandoPlantaAviso').style.display='none';
@@ -439,6 +521,7 @@ window.revisarMuestra = i=>{
   editandoMuestraIndex = i;
   $('m-hilera').value = m.hilera; $('m-planta').value = m.planta;
   entradasActuales = JSON.parse(JSON.stringify(m.entradas||[]));
+  bayasActuales = (m.bayas||[]).map(Number);
   $('editandoPlantaAviso').style.display='block';
   $('editandoPlantaAviso').innerHTML = `Estás editando la planta hilera ${esc(m.hilera)} / planta ${esc(m.planta)}.`;
   abrirPaso3();
@@ -465,7 +548,8 @@ function pintarResumenFinal(c){
     <div class="box big"><div class="v">${fmt(r.prom)}</div><div class="l">${uva?'racimos':'frutos'} / planta</div></div>
     <div class="box"><div class="v">${fmt(r.de)}</div><div class="l">desv. estándar</div></div>
     <div class="box"><div class="v">${r.cv===null?'—':fmt(r.cv,0)+'%'}</div><div class="l">CV</div></div>
-    ${uva?`<div class="box"><div class="v">${r.racimosPampano===null?'—':fmt(r.racimosPampano,2)}</div><div class="l">racimos / pámpano</div></div>`:''}`;
+    ${uva?`<div class="box"><div class="v">${r.racimosPampano===null?'—':fmt(r.racimosPampano,2)}</div><div class="l">racimos / pámpano</div></div>
+           <div class="box"><div class="v">${fmt(r.bayasProm)}</div><div class="l">bayas / racimo (${r.nRacimosBayas} rac.)</div></div>`:''}`;
   $('distFinal').innerHTML = uva ? distBarUva(r) : '';
   const dens = densidadDe(c), peso = parseFloat($('k-peso').value);
   const kg = kgHa(especieActual, r, dens, peso);
@@ -514,7 +598,7 @@ function persistirBorrador(){
     const b = {
       id: laborId, esEdicion: editandoLabor, especie: especieActual, cuartelId: cuartelActualId,
       fecha: $('lc-fecha').value, temporada: $('lc-temporada').value, responsable: $('lc-responsable').value,
-      muestras: muestrasTemp, entradasActuales, editandoMuestraIndex,
+      muestras: muestrasTemp, entradasActuales, bayasActuales, editandoMuestraIndex,
       mHilera: $('m-hilera').value, mPlanta: $('m-planta').value, pesoMedio: $('k-peso').value,
       actualizadoEn: new Date().toISOString()
     };
@@ -533,7 +617,7 @@ async function abrirTabConteo(){
   if(!b){ try{ b = JSON.parse(localStorage.getItem('cf_borrador')||'null'); }catch(e){} }
   if(b && b.cuartelId){
     especieActual = b.especie; cuartelActualId = b.cuartelId; laborId = b.id; editandoLabor = !!b.esEdicion;
-    muestrasTemp = b.muestras||[]; entradasActuales = b.entradasActuales||[];
+    muestrasTemp = b.muestras||[]; entradasActuales = b.entradasActuales||[]; bayasActuales = (b.bayasActuales||[]).map(Number);
     editandoMuestraIndex = (b.editandoMuestraIndex===undefined) ? null : b.editandoMuestraIndex;
     $('lc-fecha').value = b.fecha||''; $('lc-temporada').value = b.temporada||''; $('lc-responsable').value = b.responsable||nombreTrabajador;
     $('m-hilera').value = b.mHilera||''; $('m-planta').value = b.mPlanta||''; $('k-peso').value = b.pesoMedio||'';
@@ -544,6 +628,7 @@ async function abrirTabConteo(){
       $('editandoPlantaAviso').style.display = editandoMuestraIndex!==null ? 'block':'none';
       $('editandoPlantaAviso').innerHTML = `Estás editando la planta hilera ${esc(b.mHilera)} / planta ${esc(b.mPlanta)}.`;
       abrirPaso3();
+      if(especieActual==='uva' && bayasActuales.length) mostrarBayas();   // retoma en el conteo de bayas
     } else await mostrarPaso2();
   } else {
     await iniciarNuevaLabor(null);
@@ -569,7 +654,7 @@ window.corregirLabor = async id=>{
   if(cuartelActualId && laborId!==id && (muestrasTemp.length || entradasActuales.length) &&
      !confirm('Tienes otro conteo en curso. ¿Descartarlo para corregir esta labor?')) return;
   especieActual = l.especie; cuartelActualId = l.cuartelId; laborId = l.id; editandoLabor = true;
-  muestrasTemp = JSON.parse(JSON.stringify(l.muestras||[])); entradasActuales = []; editandoMuestraIndex = null; promedioHistSesion = undefined;
+  muestrasTemp = JSON.parse(JSON.stringify(l.muestras||[])); entradasActuales = []; bayasActuales = []; editandoMuestraIndex = null; promedioHistSesion = undefined;
   $('lc-fecha').value=l.fecha||''; $('lc-temporada').value=l.temporada||''; $('lc-responsable').value=l.responsable||nombreTrabajador;
   $('k-peso').value = l.pesoMedio||''; $('m-hilera').value=''; $('m-planta').value='';
   const msgEd = `✏️ Estás corrigiendo la labor del ${esc(l.fecha)} (${esc(l.cuartelNombre||'')}). Al finalizar se reemplaza la versión enviada.`;

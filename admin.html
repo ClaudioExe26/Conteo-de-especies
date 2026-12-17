@@ -172,11 +172,11 @@ async function renderLabores(){
     filt = ls.filter(l=>(!f('hFiltroEsp')||l.especie===f('hFiltroEsp')) && (!f('hFiltroProd')||l.productor===f('hFiltroProd')) &&
       (!f('hFiltroVar')||l.variedad===f('hFiltroVar')) && (!f('hFiltroTemp')||l.temporada===f('hFiltroTemp')) && (!f('hFiltroResp')||l.responsable===f('hFiltroResp')));
     if(!filt.length){ $('histTable').innerHTML='<div class="empty">No hay labores para este filtro.</div>'; return; }
-    $('histTable').innerHTML = '<table><thead><tr><th>Fecha</th><th>Especie</th><th>Productor</th><th>Cuartel</th><th>Variedad</th><th>Responsable</th><th>Plantas</th><th>Prom./planta</th><th>CV</th><th>% Conf.</th><th>kg/ha est.</th><th></th></tr></thead><tbody>' +
+    $('histTable').innerHTML = '<table><thead><tr><th>Fecha</th><th>Especie</th><th>Productor</th><th>Cuartel</th><th>Variedad</th><th>Responsable</th><th>Plantas</th><th>Prom./planta</th><th>CV</th><th>% Conf.</th><th>Bayas/rac.</th><th>kg/ha est.</th><th></th></tr></thead><tbody>' +
       filt.map(l=>{ const r = resumenLabor(l.especie, l.muestras||[]); const kg = kgHa(l.especie, r, l.densidad, l.pesoMedio);
         return `<tr><td class="txt">${l.fecha||'—'}</td><td class="txt"><span class="chip-esp">${icoEsp(l.especie)} ${nombreEsp(l.especie)}</span></td><td class="txt">${esc(l.productor||'—')}</td><td class="txt">${esc(l.cuartelNombre||'—')}</td><td class="txt">${esc(l.variedad)}</td><td class="txt">${esc(l.responsable||'—')}</td>
         <td>${r.n}</td><td><b>${fmt(r.prom)}</b> ${l.especie==='uva'?'rac.':'fr.'}</td><td>${r.cv===null?'—':fmt(r.cv,0)+'%'}</td>
-        <td>${l.especie==='uva'&&r.total?fmt(r.conformados/r.total*100,0)+'%':'—'}</td><td>${kg===null?'—':fmt(kg,0)}</td>
+        <td>${l.especie==='uva'&&r.total?fmt(r.conformados/r.total*100,0)+'%':'—'}</td><td>${l.especie==='uva'?fmt(r.bayasProm):'—'}</td><td>${kg===null?'—':fmt(kg,0)}</td>
         <td style="white-space:nowrap;"><button class="icon-edit" onclick="verLabor('${l.id}')">ver</button><button class="icon-del" onclick="borrarLabor('${l.id}')">borrar</button></td></tr>`; }).join('') +
       '</tbody></table>';
   };

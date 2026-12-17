@@ -106,6 +106,15 @@ function totalesDeEntradas(esp, entradas){
   }
   return {frutos: sumaTipo(entradas,'frutos')};
 }
+// bayas contadas en los racimos de muestra de una planta (uva de mesa)
+const RACIMOS_BAYAS = 5;
+function bayasDe(m){ return (m.bayas||[]).map(Number).filter(v=>!isNaN(v)); }
+function promBayas(m){ const b = bayasDe(m); return b.length ? b.reduce((s,v)=>s+v,0)/b.length : null; }
+function glosaBayas(m){
+  const b = bayasDe(m);
+  if(!b.length) return 'sin conteo de bayas';
+  return b.map((v,i)=>`R${i+1}: ${v}`).join(' · ') + ` → prom. ${fmt(promBayas(m))} bayas/racimo`;
+}
 function valorPlanta(esp, m){ return esp==='uva' ? (Number(m.racimos)||0) : (Number(m.frutos)||0); }
 function estadisticas(vals){
   const n = vals.length; if(!n) return {n:0, prom:null, de:null, cv:null};
@@ -120,6 +129,9 @@ function resumenLabor(esp, muestras){
   if(esp==='uva'){
     Object.keys(CATS_UVA).forEach(k=> r[k] = muestras.reduce((s,m)=>s+(Number(m[k])||0),0));
     r.racimosPampano = r.pampanos>0 ? r.total/r.pampanos : null;
+    const bayas = muestras.flatMap(m=>bayasDe(m));
+    r.nRacimosBayas = bayas.length;
+    r.bayasProm = bayas.length ? bayas.reduce((s,v)=>s+v,0)/bayas.length : null;
   }
   return r;
 }
@@ -151,7 +163,7 @@ function tarjetasResumen(conteos){
     return `<div class="varcard"><div class="vname">${icoEsp(g.especie)} ${esc(g.variedad)}</div>
       <div style="font-size:12px;color:var(--muted);">${nombreEsp(g.especie)} · ${g.labores.length} labor(es) · ${new Set(g.labores.map(l=>l.cuartelId)).size} cuartel(es)</div>
       <div class="vmeta"><div>Plantas<span>${r.n}</span></div><div>${uva?'Racimos':'Frutos'}/planta<span>${fmt(r.prom)}</span></div><div>CV<span>${r.cv===null?'—':fmt(r.cv,0)+'%'}</span></div><div>kg/ha est.<span>${kgProm===null?'—':fmt(kgProm,0)}</span></div></div>
-      ${uva?distBarUva(r):''}</div>`;
+      ${uva?distBarUva(r):''}${uva&&r.bayasProm!==null?`<div style="font-size:12px;color:var(--muted);margin-top:6px;">Bayas por racimo: <b style="color:var(--ink)">${fmt(r.bayasProm)}</b> (${r.nRacimosBayas} racimos contados)</div>`:''}</div>`;
   }).join('') + '</div>';
 }
 
@@ -166,7 +178,7 @@ async function exportarLabores(labores, nombreArchivo){
     const base = {Fecha:f.fecha, Temporada:f.temporada, Especie:nombreEsp(f.especie), Zona:f.zona, Productor:f.productor, Cuartel:f.cuartelNombre, Variedad:f.variedad,
       Responsable:f.responsable||'', Plantas:r.n, 'Promedio / planta':round(r.prom,1), 'Desv. estándar':round(r.de,1), 'CV %':round(r.cv,0)};
     if(f.especie==='uva') Object.assign(base, {'Racimos totales':r.total, Conformados:r.conformados, Semiconformados:r.semiconformados, Paludos:r.paludos, 'Pámpanos':r.pampanos,
-      '% Conformados':pct(r.conformados,r.total), '% Semiconformados':pct(r.semiconformados,r.total), '% Paludos':pct(r.paludos,r.total), 'Racimos / pámpano':round(r.racimosPampano,2)});
+      '% Conformados':pct(r.conformados,r.total), '% Semiconformados':pct(r.semiconformados,r.total), '% Paludos':pct(r.paludos,r.total), 'Racimos / pámpano':round(r.racimosPampano,2), 'Racimos con bayas contadas':r.nRacimosBayas, 'Bayas / racimo (prom.)':round(r.bayasProm,1)});
     else base['Frutos totales'] = r.total;
     Object.assign(base, {'Densidad (pl/ha)':f.densidad||'', 'Peso medio (g)':f.pesoMedio||'', 'kg/ha estimado':round(kg,0)});
     return base;
@@ -175,7 +187,7 @@ async function exportarLabores(labores, nombreArchivo){
   labores.forEach(f=> (f.muestras||[]).forEach(m=>{
     const id = {Fecha:f.fecha, Especie:nombreEsp(f.especie), Productor:f.productor, Cuartel:f.cuartelNombre, Variedad:f.variedad, Responsable:f.responsable||'', Hilera:m.hilera, Planta:m.planta};
     plantas.push(f.especie==='uva'
-      ? {...id, Racimos:m.racimos, Conformados:m.conformados, Semiconformados:m.semiconformados, Paludos:m.paludos, 'Pámpanos':m.pampanos, Ingresos:(m.entradas||[]).length}
+      ? {...id, Racimos:m.racimos, Conformados:m.conformados, Semiconformados:m.semiconformados, Paludos:m.paludos, 'Pámpanos':m.pampanos, ...Object.fromEntries(Array.from({length:RACIMOS_BAYAS},(_,i)=>['Bayas R'+(i+1), bayasDe(m)[i] ?? ''])), 'Bayas / racimo (prom.)':round(promBayas(m),1), Ingresos:(m.entradas||[]).length}
       : {...id, Frutos:m.frutos, Ingresos:(m.entradas||[]).length});
     (m.entradas||[]).forEach((e,j)=> ingresos.push({...id, '# ingreso':j+1, Hora:e.hora||'', Tipo:etiquetaTipo(e.tipo), Valor:e.valor}));
   }));
@@ -214,9 +226,10 @@ function htmlDetalleLabor(l){
       <div class="box"><div class="v">${fmt(r.prom)}</div><div class="l">${uva?'racimos':'frutos'} / planta</div></div>
       <div class="box"><div class="v">${r.cv===null?'—':fmt(r.cv,0)+'%'}</div><div class="l">CV</div></div>
       <div class="box"><div class="v">${kg===null?'—':fmt(kg,0)}</div><div class="l">kg/ha est.</div></div>
+      ${uva?`<div class="box"><div class="v">${fmt(r.bayasProm)}</div><div class="l">bayas / racimo</div></div>`:''}
     </div>${uva?distBarUva(r):''}`;
-  h += '<div class="scroll-x" style="margin-top:12px;"><table><thead><tr><th>Hilera</th><th>Planta</th>' + (uva?'<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th>':'<th>Frutos</th>') + '<th>Ingresos (hora · valor)</th></tr></thead><tbody>' +
-    (l.muestras||[]).map(m=>`<tr><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td>` + (uva?`<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td>`:`<td><b>${m.frutos}</b></td>`) +
+  h += '<div class="scroll-x" style="margin-top:12px;"><table><thead><tr><th>Hilera</th><th>Planta</th>' + (uva?'<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th><th>Bayas en 5 racimos</th>':'<th>Frutos</th>') + '<th>Ingresos (hora · valor)</th></tr></thead><tbody>' +
+    (l.muestras||[]).map(m=>`<tr><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td>` + (uva?`<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td><td class="txt" style="font-size:11.5px;">${glosaBayas(m)}</td>`:`<td><b>${m.frutos}</b></td>`) +
       `<td class="txt" style="font-size:11.5px;">${(m.entradas||[]).map(e=>`<b>${e.valor}</b>${uva?' '+etiquetaTipo(e.tipo).toLowerCase():''} <span style="color:var(--muted)">(${e.hora||''})</span>`).join(' + ')}</td></tr>`).join('') +
     '</tbody></table></div>';
   return h;
