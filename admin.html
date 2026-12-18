@@ -13,7 +13,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="comun.js"></script>
+<script src="estimacion.js"></script>
 </head>
 <body>
 
@@ -46,6 +49,8 @@
   <button data-view="v-resumen" class="active">Resumen</button>
   <button data-view="v-labores">Labores</button>
   <button data-view="v-cuarteles">Cuarteles</button>
+  <button data-view="v-estimacion">Estimación pera</button>
+  <button data-view="v-gps">Mapa GPS (demo)</button>
 </nav>
 
 <div class="wrap">
@@ -99,6 +104,7 @@
         <div class="field"><label>Dist. entre hileras (m)</label><input type="number" step="0.1" id="c-disthilera"></div>
         <div class="field"><label>Dist. entre plantas (m)</label><input type="number" step="0.1" id="c-distplanta"></div>
         <div class="field"><label>Densidad (pl/ha) — opcional</label><input type="number" id="c-densidadmanual" placeholder="Se calcula sola"></div>
+        <div class="field"><label>Sectores — opcional</label><input type="text" id="c-sectores" placeholder="Ej: Entrada (joven), Fondo (viejo)"></div>
       </div>
       <div id="c-sugerencia" class="suggest-box"></div>
       <div class="actions">
@@ -114,6 +120,104 @@
         <select id="cuFiltroProd"></select>
       </div>
       <div id="listaCuarteles" class="scroll-x"></div>
+    </div>
+  </section>
+
+  <!-- ESTIMACIÓN PERA -->
+  <section id="v-estimacion" class="view">
+    <div class="card">
+      <h2>Estimación pera</h2>
+      <p class="sub">Tus mediciones de peso y presión. Con ellas se calcula la evolución, el inicio de cosecha, la curva de calibres proyectada y los kilos. Los trabajadores no ven esta sección.</p>
+      <div class="subnav">
+        <button data-sub="mediciones" class="active">Mediciones</button>
+        <button data-sub="analisis">Análisis y kilos</button>
+        <button data-sub="comparativo">Comparativo</button>
+        <button data-sub="exportar">Exportar Excel</button>
+        <button data-sub="config">Configuración</button>
+      </div>
+
+      <div class="subvista" id="sub-mediciones">
+        <div class="filter-row">
+          <div class="field" style="margin:0;min-width:260px;"><label>Productor / cuartel</label><select id="medCuartel"></select></div>
+          <button class="btn btn-primary" id="btnNuevaMed" style="display:none;">+ Nueva medición</button>
+        </div>
+        <div id="medLista" class="scroll-x"></div>
+        <div id="medEditor" class="card" style="display:none;margin-top:16px;border:2px solid var(--cherry);">
+          <h2 id="medEdTitulo" style="font-size:17px;"></h2>
+          <div class="grid" style="margin-top:10px;">
+            <div class="field"><label>Fecha de la medición</label><input type="date" id="medFecha"></div>
+            <div class="field" id="medSectorBox"><label>Sector</label><select id="medSector"></select></div>
+            <div class="field"><label>Datos extra</label>
+              <label class="chk"><input type="checkbox" id="medUsaBrix"> °Brix</label>
+              <label class="chk"><input type="checkbox" id="medUsaColor"> Color de fondo</label></div>
+          </div>
+          <p class="sub" id="medContador"></p>
+          <p class="sub" style="margin-top:-8px;">Llena en el orden que quieras: con <b>Enter</b> o las flechas bajas por la misma columna (por ejemplo, los 30 pesos primero y después las presiones). Las celdas vacías no cuentan. Se guarda solo.</p>
+          <div id="medTabla" class="scroll-x"></div>
+          <div class="actions">
+            <button class="btn btn-secondary" id="btnMas10">+ 10 filas</button>
+            <button class="btn btn-primary" id="btnCerrarMed">Listo, cerrar medición</button>
+            <span id="medEstado" style="align-self:center;font-size:12.5px;color:var(--muted);"></span>
+          </div>
+          <div class="summary-strip" id="medResumen"></div>
+          <div id="medCurva"></div>
+        </div>
+      </div>
+
+      <div class="subvista" id="sub-analisis" style="display:none;">
+        <div class="filter-row"><div class="field" style="margin:0;min-width:260px;"><label>Productor / cuartel</label><select id="anCuartel"></select></div></div>
+        <div id="anContenido"></div>
+      </div>
+
+      <div class="subvista" id="sub-comparativo" style="display:none;">
+        <div class="filter-row">
+          <div class="field" style="margin:0;min-width:160px;"><label>Comparar por</label><select id="cmpModo"><option value="fecha">Día de medición</option><option value="semana">Semana</option></select></div>
+          <div class="field" style="margin:0;min-width:240px;"><label>Fecha / semana</label><select id="cmpValor"></select></div>
+        </div>
+        <p class="sub">Por semana se usa la última medición de cada productor dentro de esa semana.</p>
+        <div id="cmpTabla" class="scroll-x"></div>
+      </div>
+
+      <div class="subvista" id="sub-exportar" style="display:none;">
+        <label>Productores</label>
+        <div class="actions" style="margin-top:0;"><button class="btn btn-secondary btn-sm" id="btnTodosProd">Todos</button><button class="btn btn-secondary btn-sm" id="btnNingunProd">Ninguno</button></div>
+        <div id="expProductores" class="chk-list"></div>
+        <div class="grid" style="margin-top:14px;">
+          <div class="field"><label>Semana</label><select id="expSemana"></select></div>
+          <div class="field"><label>Día de medición</label><select id="expDia"></select></div>
+          <div class="field"><label>Desde</label><input type="date" id="expDesde"></div>
+          <div class="field"><label>Hasta</label><input type="date" id="expHasta"></div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="btnExportarMed">📥 Exportar Excel</button>
+          <button class="btn btn-secondary" id="btnLimpiarFiltrosExp">Quitar filtros de fecha</button>
+        </div>
+        <p class="sub" style="margin-top:12px;">Hojas: Resumen · Evolución por productor · Comparativo (por día y por semana) · Curvas de calibre · Proyección y kg · Fruto a fruto · Parámetros.</p>
+      </div>
+
+      <div class="subvista" id="sub-config" style="display:none;">
+        <div class="grid" id="cfgCampos"></div>
+        <h3 class="h3sec">Tabla de calibres Packham's (por peso)</h3>
+        <div id="cfgCalibres" class="scroll-x"></div>
+        <div class="actions">
+          <button class="btn btn-secondary" id="btnAgregarCalibre">+ Agregar calibre</button>
+          <button class="btn btn-secondary" id="btnRestaurarCfg">Restaurar valores originales</button>
+          <button class="btn btn-primary" id="btnGuardarCfg">Guardar configuración</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAPA GPS (DEMOSTRACIÓN) -->
+  <section id="v-gps" class="view">
+    <div class="card">
+      <h2>Mapa de plantas contadas <span class="pend">Demostración</span></h2>
+      <div class="note-box">Vista de prueba con <b>datos de ejemplo</b>. La captura de ubicación <b>no está activa</b> en la app de los trabajadores; cuando se active, aquí aparecerán las plantas reales de cada labor.</div>
+      <div id="mapaDemo" style="height:430px;border-radius:10px;overflow:hidden;border:1px solid var(--border);"></div>
+      <div class="grid" style="margin-top:14px;">
+        <div id="gpsFicha" class="varcard"></div>
+        <div id="gpsLista"></div>
+      </div>
     </div>
   </section>
 
@@ -142,6 +246,8 @@ function activarVista(view){
   if(view==='v-resumen') renderResumen();
   if(view==='v-labores') renderLabores();
   if(view==='v-cuarteles'){ limpiarFormCuartel(); renderCuarteles(); }
+  if(view==='v-estimacion') abrirEstimacion();
+  if(view==='v-gps') abrirMapaDemo();
 }
 document.querySelectorAll('nav.tabs button').forEach(b=> b.addEventListener('click', ()=>activarVista(b.dataset.view)));
 
@@ -203,7 +309,7 @@ function setEspecieCuartel(esp){
   if(esp==='pera' && !$('c-variedad').value) $('c-variedad').value = "Packham's Triumph";
 }
 function limpiarFormCuartel(){
-  ['c-productor','c-zona','c-variedad','c-nombre','c-anioplant','c-hectareas','c-disthilera','c-distplanta','c-densidadmanual'].forEach(id=>$(id).value='');
+  ['c-productor','c-zona','c-variedad','c-nombre','c-anioplant','c-hectareas','c-disthilera','c-distplanta','c-densidadmanual','c-sectores'].forEach(id=>$(id).value='');
   $('pickCuartel').value=''; $('cuartelFormTitle').textContent='Nuevo cuartel';
   setEspecieCuartel(null); actualizarSugerenciaCuartel();
 }
@@ -218,6 +324,7 @@ $('pickCuartel').addEventListener('change', async e=>{
   if(!c){ limpiarFormCuartel(); return; }
   setEspecieCuartel(c.especie);
   ['productor','zona','variedad','nombre','anioplant','hectareas','disthilera','distplanta','densidadmanual'].forEach(k=> $('c-'+k).value = c[k]||'');
+  $('c-sectores').value = (c.sectores||[]).join(', ');
   $('cuartelFormTitle').textContent='Editando: '+c.nombre;
   actualizarSugerenciaCuartel();
 });
@@ -233,6 +340,7 @@ $('btnGuardarCuartel').addEventListener('click', async ()=>{
     productor: $('c-productor').value.trim(), zona: $('c-zona').value.trim(), variedad, nombre,
     anioplant: $('c-anioplant').value, hectareas: $('c-hectareas').value,
     disthilera: $('c-disthilera').value, distplanta: $('c-distplanta').value, densidadmanual: $('c-densidadmanual').value,
+    sectores: $('c-sectores').value.split(',').map(x=>x.trim()).filter(Boolean),
     activo: existente ? existente.activo !== false : true,
     creadoPor: existente?.creadoPor || correoActual, actualizadoEn: new Date().toISOString()
   };
@@ -276,6 +384,42 @@ window.borrarCuartel = async id=>{
   renderCuarteles();
 };
 
+/* ================== MAPA GPS (DEMOSTRACIÓN, datos de ejemplo) ================== */
+let mapaDemo = null;
+const DEMO_PLANTAS = (()=>{   // cuartel de ejemplo cerca de San Fernando (O'Higgins)
+  const base = [-34.6312, -70.9875], pts = [];
+  const datos = [[3,8,34,6],[5,5,40,7],[8,12,22,9],[10,3,15,24],[13,18,31,8],[16,9,27,11],[19,14,36,5],[22,6,19,14]];
+  datos.forEach(([h,p,rac,acc],i)=> pts.push({n:i+1, h, p, rac, acc, lat: base[0] + p*0.000045, lng: base[1] + h*0.000042}));
+  return pts;
+})();
+function colorCarga(r){ return r>=30 ? '#4C7A47' : (r>=20 ? '#B8862F' : '#C0504A'); }
+function fichaGps(p){
+  $('gpsFicha').innerHTML = `<div class="vname">Planta ${p.n} · Hilera ${p.h} · Planta ${p.p}</div>
+    <div style="font-size:13px;color:var(--muted);margin:4px 0 8px;">${p.rac} racimos (dato de ejemplo)</div>
+    <div style="font-size:12.5px;margin-bottom:10px;">Precisión GPS: <span class="pend" style="${p.acc>20?'':'background:#E3F0E1;color:var(--ok);'}">±${p.acc} m</span>${p.acc>20?' · poco confiable, guiarse por hilera/planta':''}</div>
+    <a class="btn-link" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking">🧭 Cómo llegar (Google Maps)</a>`;
+}
+function abrirMapaDemo(){
+  if(typeof L==='undefined'){ $('mapaDemo').innerHTML = '<div class="empty">No se pudo cargar el mapa. Revisa la conexión.</div>'; return; }
+  if(!mapaDemo){
+    mapaDemo = L.map('mapaDemo');
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:20, maxNativeZoom:19, attribution:'Imagen © Esri'}).addTo(mapaDemo);
+    const capas = [];
+    DEMO_PLANTAS.forEach(p=>{
+      L.circle([p.lat,p.lng], {radius:p.acc, color:p.acc>20?'#FFD54F':'#fff', weight:1, dashArray:p.acc>20?'4 4':null, fillOpacity:.08}).addTo(mapaDemo);
+      const m = L.circleMarker([p.lat,p.lng], {radius:11, color:'#fff', weight:2, fillColor:colorCarga(p.rac), fillOpacity:1}).addTo(mapaDemo)
+        .bindTooltip(String(p.n), {permanent:true, direction:'center', className:'gps-num'});
+      m.on('click', ()=>fichaGps(p)); capas.push(m);
+    });
+    mapaDemo.fitBounds(L.featureGroup(capas).getBounds().pad(0.4));
+    $('gpsLista').innerHTML = '<table><thead><tr><th>#</th><th>Hilera</th><th>Planta</th><th>Racimos</th><th>Precisión</th></tr></thead><tbody>' +
+      DEMO_PLANTAS.map(p=>`<tr style="cursor:pointer" onclick="fichaGpsN(${p.n})"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colorCarga(p.rac)}"></span> ${p.n}</td><td>${p.h}</td><td>${p.p}</td><td>${p.rac}</td><td>±${p.acc} m</td></tr>`).join('') + '</tbody></table>';
+    fichaGps(DEMO_PLANTAS[1]);
+  }
+  setTimeout(()=>mapaDemo.invalidateSize(), 150);
+}
+window.fichaGpsN = n=>{ const p = DEMO_PLANTAS.find(x=>x.n===n); fichaGps(p); mapaDemo.setView([p.lat,p.lng], 19); };
+
 /* ================== LOGIN (solo administradores) ================== */
 function mensajeErrorAuth(e){
   const c = e && e.code || '';
@@ -302,6 +446,7 @@ $('linkOlvide').addEventListener('click', async e=>{
 $('btnCerrarSesion').addEventListener('click', async ()=>{ if(confirm('¿Cerrar sesión?')) await auth.signOut(); });
 
 actualizarEstadoConexion();
+initModuloEstimacion();
 if(initFirebase()){
   auth.onAuthStateChanged(u=>{
     const ok = u && !u.isAnonymous && esAdminEmail(u.email);
