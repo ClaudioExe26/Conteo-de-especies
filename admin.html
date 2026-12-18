@@ -15,8 +15,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="comun.js"></script>
 <script src="estimacion.js"></script>
+<script src="estadistica.js"></script>
 </head>
 <body>
 
@@ -429,11 +431,51 @@ function asegurarMapa(){
   }
   return true;
 }
-function pintarPuntos(puntos, unidad, ejemplo){
-  if(!asegurarMapa()) return;
+/* ---- Google Maps (si hay clave en comun.js) ---- */
+let gmapsCarga = null, gMapa = null, gObjetos = [];
+function cargarGoogleMaps(){
+  if(!GOOGLE_MAPS_KEY) return Promise.resolve(false);
+  if(window.google && google.maps) return Promise.resolve(true);
+  if(gmapsCarga) return gmapsCarga;
+  gmapsCarga = new Promise(res=>{
+    window.__gmapsListo = ()=>res(true);
+    const sc = document.createElement('script');
+    sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_KEY)}&v=weekly&callback=__gmapsListo`;
+    sc.async = true; sc.onerror = ()=>res(false);
+    document.head.appendChild(sc);
+    setTimeout(()=>res(!!(window.google && google.maps)), 12000);
+  });
+  return gmapsCarga;
+}
+function pintarPuntosGoogle(puntos, unidad, ejemplo, prom){
+  if(!gMapa){
+    $('mapaPlantas').innerHTML = '';
+    gMapa = new google.maps.Map($('mapaPlantas'), {mapTypeId:'satellite', tilt:0, maxZoom:22, streetViewControl:false, fullscreenControl:true, mapTypeControl:true,
+      mapTypeControlOptions:{mapTypeIds:['satellite','hybrid','roadmap']}, gestureHandling:'greedy', center:{lat:-34.6,lng:-70.98}, zoom:15});
+  }
+  gObjetos.forEach(o=>o.setMap(null)); gObjetos = [];
+  const bounds = new google.maps.LatLngBounds();
+  puntos.forEach(p=>{
+    const pos = {lat:p.lat, lng:p.lng};
+    gObjetos.push(new google.maps.Circle({map:gMapa, center:pos, radius:p.acc, strokeColor:p.acc>20?'#FFD54F':'#FFFFFF', strokeWeight:1, strokeOpacity:.9, fillOpacity:.08, fillColor:'#FFFFFF', clickable:false}));
+    const m = new google.maps.Marker({map:gMapa, position:pos, label:{text:String(p.n), color:'#FFFFFF', fontSize:'11px', fontWeight:'700'},
+      icon:{path:google.maps.SymbolPath.CIRCLE, scale:11, fillColor:colorRel(p.valor,prom), fillOpacity:1, strokeColor:'#FFFFFF', strokeWeight:2}, title:`Hilera ${p.hilera} · Planta ${p.planta}`});
+    m.addListener('click', ()=>fichaPlanta(p, unidad, ejemplo));
+    gObjetos.push(m); bounds.extend(pos);
+  });
+  if(puntos.length===1){ gMapa.setCenter({lat:puntos[0].lat, lng:puntos[0].lng}); gMapa.setZoom(19); }
+  else if(puntos.length) gMapa.fitBounds(bounds, 60);
+}
+async function pintarPuntos(puntos, unidad, ejemplo){
   puntosActuales = puntos;
-  capaPuntos.clearLayers();
   const prom = puntos.length ? puntos.reduce((s,p)=>s+p.valor,0)/puntos.length : 0;
+  if(await cargarGoogleMaps()) pintarPuntosGoogle(puntos, unidad, ejemplo, prom);
+  else pintarPuntosLeaflet(puntos, unidad, ejemplo, prom);
+  pintarListaPuntos(puntos, unidad, ejemplo, prom);
+}
+function pintarPuntosLeaflet(puntos, unidad, ejemplo, prom){
+  if(!asegurarMapa()) return;
+  capaPuntos.clearLayers();
   const marcas = [];
   puntos.forEach(p=>{
     L.circle([p.lat,p.lng], {radius:p.acc, color:p.acc>20?'#FFD54F':'#fff', weight:1, dashArray:p.acc>20?'4 4':null, fillOpacity:.08}).addTo(capaPuntos);
@@ -443,6 +485,8 @@ function pintarPuntos(puntos, unidad, ejemplo){
   });
   if(marcas.length) mapaPlantas.fitBounds(L.featureGroup(marcas).getBounds().pad(0.3), {maxZoom:19});
   setTimeout(()=>mapaPlantas.invalidateSize(), 150);
+}
+function pintarListaPuntos(puntos, unidad, ejemplo, prom){
   $('gpsLeyenda').innerHTML = puntos.length ? `Promedio de la labor: <b>${fmt(prom)} ${unidad}/planta</b> · <span style="color:#4C7A47">●</span> 10% o más sobre el promedio · <span style="color:#B8862F">●</span> cerca del promedio · <span style="color:#C0504A">●</span> 10% o más bajo el promedio · círculo amarillo punteado = ubicación imprecisa (más de 20 m)` : '';
   $('gpsLista').innerHTML = puntos.length ? '<table><thead><tr><th>#</th><th>Hilera</th><th>Planta</th><th>'+unidad.charAt(0).toUpperCase()+unidad.slice(1)+'</th><th>Precisión</th><th></th></tr></thead><tbody>' +
     puntos.map(p=>`<tr style="cursor:pointer" onclick="verPlantaN(${p.n})"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colorRel(p.valor,prom)}"></span> ${p.n}</td><td>${esc(p.hilera)}</td><td>${esc(p.planta)}</td><td>${p.valor}</td><td>±${Math.round(p.acc)} m</td><td><a href="${urlComoLlegar(p)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">ir</a></td></tr>`).join('') + '</tbody></table>' : '';
@@ -456,7 +500,8 @@ function fichaPlanta(p, unidad, ejemplo){
     <div style="font-size:12.5px;margin-bottom:10px;">Precisión GPS: <span class="pend" style="${p.acc>20?'':'background:#E3F0E1;color:var(--ok);'}">±${Math.round(p.acc)} m</span>${p.acc>20?' · poco confiable, guíate por la hilera y la planta':''}</div>
     <a class="btn-link" target="_blank" rel="noopener" href="${urlComoLlegar(p)}">🧭 Cómo llegar (Google Maps)</a>`;
 }
-window.verPlantaN = n=>{ const p = puntosActuales.find(x=>x.n===n); if(!p) return; fichaPlanta(p, unidadActual, ejemploActual); mapaPlantas.setView([p.lat,p.lng], 19); };
+window.verPlantaN = n=>{ const p = puntosActuales.find(x=>x.n===n); if(!p) return; fichaPlanta(p, unidadActual, ejemploActual);
+  if(gMapa){ gMapa.setCenter({lat:p.lat, lng:p.lng}); gMapa.setZoom(20); } else if(mapaPlantas) mapaPlantas.setView([p.lat,p.lng], 19); };
 async function abrirMapa(laborId){
   const ls = (await listLabores(true)).filter(l=>(l.muestras||[]).some(m=>m.gps)).sort((a,b)=>((b.fecha||'')+(b.actualizadoEn||'')).localeCompare((a.fecha||'')+(a.actualizadoEn||'')));
   $('gpsLabor').innerHTML = ls.length ? ls.map(l=>{ const n = l.muestras.filter(m=>m.gps).length;

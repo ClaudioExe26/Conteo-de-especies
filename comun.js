@@ -13,6 +13,10 @@ const firebaseConfig = {
   appId: "1:328695582370:web:ae667a5d985b6c3f8e11fb"
 };
 
+// Clave de Google Maps (solo la usa el mapa del admin). Pega aquí la clave entre las comillas.
+// Si queda vacía, el mapa usa la imagen satelital de Esri.
+const GOOGLE_MAPS_KEY = '';
+
 // Deben coincidir con esAdminFrutos() en las reglas de Firestore
 const ADMINS = ["cespinoza@frutea.cl", "rosorio@frutea.cl"];
 
@@ -39,7 +43,7 @@ const COL_CONTEOS    = 'conteosFrutos';
 const COL_BORRADORES = 'borradoresFrutos';
 
 // Versión de la app. Al publicar cambios, sube este número Y el de version.json (deben quedar iguales).
-const APP_VERSION = '2026-12-18d';
+const APP_VERSION = '2026-12-18e';
 async function hayVersionNuevaDisponible(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
@@ -189,7 +193,13 @@ async function exportarLabores(labores, nombreArchivo){
     const r = resumenLabor(f.especie, f.muestras||[]);
     const kg = kgHa(f.especie, r, f.densidad, f.pesoMedio);
     const base = {Fecha:f.fecha, Temporada:f.temporada, Especie:nombreEsp(f.especie), Zona:f.zona, Productor:f.productor, Cuartel:f.cuartelNombre, Variedad:f.variedad,
-      Responsable:f.responsable||'', Plantas:r.n, 'Promedio / planta':round(r.prom,1), 'Desv. estándar':round(r.de,1), 'CV %':round(r.cv,0)};
+      Responsable:f.responsable||'', Plantas:r.n, 'Promedio / planta':round(r.prom,1)};
+    // mediana, moda y promedio ponderado (solo en el admin, que carga estadistica.js)
+    if(typeof estadisticaValores==='function'){
+      const e = estadisticaValores((f.muestras||[]).map(m=>valorPlanta(f.especie,m)));
+      if(e) Object.assign(base, {'Promedio ponderado (agrupado)':round(e.promPond,1), 'Mediana':round(e.mediana,1), 'Moda': e.modas.length ? unirY(e.modas) : 'Sin moda'});
+    }
+    Object.assign(base, {'Desv. estándar':round(r.de,1), 'CV %':round(r.cv,0)});
     if(f.especie==='uva') Object.assign(base, {'Racimos totales':r.total, Conformados:r.conformados, Semiconformados:r.semiconformados, Paludos:r.paludos, 'Pámpanos':r.pampanos,
       '% Conformados':pct(r.conformados,r.total), '% Semiconformados':pct(r.semiconformados,r.total), '% Paludos':pct(r.paludos,r.total), 'Racimos / pámpano':round(r.racimosPampano,2), 'Racimos con bayas contadas':r.nRacimosBayas, 'Bayas / racimo (prom.)':round(r.bayasProm,1)});
     else base['Frutos totales'] = r.total;
@@ -205,9 +215,10 @@ async function exportarLabores(labores, nombreArchivo){
       : {...id, ...geo, Frutos:m.frutos, Ingresos:(m.entradas||[]).length});
     (m.entradas||[]).forEach((e,j)=> ingresos.push({...id, '# ingreso':j+1, Hora:e.hora||'', Tipo:etiquetaTipo(e.tipo), Valor:e.valor}));
   }));
-  await exportarExcel(nombreArchivo, [{nombre:'Labores', filas:filasLab},{nombre:'Plantas', filas:plantas},{nombre:'Ingresos', filas:ingresos}]);
+  await exportarExcel(nombreArchivo, [{nombre:'Labores', filas:filasLab},{nombre:'Plantas', filas:plantas},{nombre:'Ingresos', filas:ingresos}],
+    typeof construirHojaEstadistica==='function' ? (wb, logoId)=>construirHojaEstadistica(wb, labores, logoId) : null);
 }
-async function exportarExcel(nombreArchivo, hojas){
+async function exportarExcel(nombreArchivo, hojas, hojaExtra){
   if(typeof ExcelJS==='undefined'){ alert('No se pudo cargar el generador de Excel. Revisa tu conexión.'); return; }
   const wb = new ExcelJS.Workbook(); wb.creator='Frutea Group'; wb.created=new Date();
   let logoId = null;
@@ -224,7 +235,13 @@ async function exportarExcel(nombreArchivo, hojas){
     cols.forEach((k,i)=>{ let mx=k.length; h.filas.forEach(f=>mx=Math.max(mx,String(f[k]??'').length)); ws.getColumn(i+1).width=Math.min(Math.max(mx+2,9),40); });
     ws.views=[{state:'frozen',ySplit:3}];
   });
-  const blob = new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  let graficos = [];
+  if(hojaExtra){ try{ graficos = hojaExtra(wb, logoId) || []; }catch(e){ console.error('hoja de estadística', e); } }
+  let buffer = await wb.xlsx.writeBuffer();
+  if(graficos.length && typeof agregarGraficosXlsx==='function'){
+    try{ buffer = await agregarGraficosXlsx(buffer, graficos); }catch(e){ console.error('gráficos', e); }   // si falla, el Excel sale igual, sin gráficos
+  }
+  const blob = new Blob([buffer],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombreArchivo;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
