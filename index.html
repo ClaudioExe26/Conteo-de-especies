@@ -93,7 +93,7 @@
       <!-- PASO 3: CONTEO -->
       <div class="stepview" id="cstep-3">
         <h2 style="margin-bottom:2px;" id="plantaActualTxt"></h2>
-        <div id="gpsEstado" class="gps-estado"></div>
+        <div id="gpsEstado" style="display:none;"></div>
         <p class="sub" style="margin-bottom:12px;">Ingresa lo que contaste (uno o varios brazos juntos) y súmalo. Lo que vale es el total de la planta completa.</p>
         <div id="editandoPlantaAviso" class="note-box" style="display:none;"></div>
 
@@ -338,7 +338,7 @@ function renderTablaMuestras(c){
       h += `<tr><td>${i+1}</td><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td>` + (uva
         ? `<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td><td>${promBayas(m)===null?'—':fmt(promBayas(m))+' <small>('+bayasDe(m).length+')</small>'}</td>`
         : `<td><b>${m.frutos}</b></td>`) +
-        `<td>${(m.entradas||[]).length}${m.gps?` <span title="±${Math.round(m.gps.acc)} m">📍</span>`:''}</td><td style="white-space:nowrap;"><button class="icon-edit" onclick="revisarMuestra(${i})">editar</button><button class="icon-del" onclick="quitarMuestra(${i})">quitar</button></td></tr>`;
+        `<td>${(m.entradas||[]).length}</td><td style="white-space:nowrap;"><button class="icon-edit" onclick="revisarMuestra(${i})">editar</button><button class="icon-del" onclick="quitarMuestra(${i})">quitar</button></td></tr>`;
     });
     $('tablaMuestras').innerHTML = h + '</tbody></table>';
   }
@@ -371,7 +371,10 @@ $('btnPaso2').addEventListener('click', ()=>{
 // Se toma en segundo plano mientras se cuenta la planta y se guarda la lectura más precisa.
 // Si no hay permiso o señal, el conteo sigue igual (la planta queda sin ubicación).
 function gpsPintar(){
+  // La ubicación se toma en silencio: el trabajador no ve mensajes ni precisión (solo el admin la ve)
   const el = $('gpsEstado'); if(!el) return;
+  el.dataset.estado = gpsMejor ? ('±'+Math.round(gpsMejor.acc)+' m') : (gpsError || (gpsWatch!==null ? 'buscando' : ''));
+  return;
   if(gpsMejor){
     const malo = gpsMejor.acc > 20;
     el.className = 'gps-estado ' + (malo ? 'gps-mal' : 'gps-ok');

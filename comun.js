@@ -39,7 +39,7 @@ const COL_CONTEOS    = 'conteosFrutos';
 const COL_BORRADORES = 'borradoresFrutos';
 
 // Versión de la app. Al publicar cambios, sube este número Y el de version.json (deben quedar iguales).
-const APP_VERSION = '2026-12-18c';
+const APP_VERSION = '2026-12-18d';
 async function hayVersionNuevaDisponible(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
