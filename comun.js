@@ -48,7 +48,8 @@ const nombreEsp = e => ESPECIES[e] ? ESPECIES[e].nombre : (e||'—');
 const icoEsp = e => ESPECIES[e] ? ESPECIES[e].ico : '';
 const fmt = (n,d=1) => (n===null||n===undefined||isNaN(n)) ? '—' : Number(n).toLocaleString('es-CL',{minimumFractionDigits:d,maximumFractionDigits:d});
 const esAdminEmail = e => ADMINS.includes(String(e||'').toLowerCase());
-function temporadaDesdeFecha(f){ const a = parseInt((f||'').slice(0,4),10); return a ? a+'-'+(a+1) : ''; }
+// Temporada agrícola: de julio a junio (enero 2027 = temporada 2026-2027)
+function temporadaDesdeFecha(f){ const a = parseInt((f||'').slice(0,4),10), m = parseInt((f||'').slice(5,7),10); if(!a) return ''; return m>=7 ? a+'-'+(a+1) : (a-1)+'-'+a; }
 
 /* ---------- Firebase ---------- */
 let auth = null, db = null, FIREBASE_OK = false;

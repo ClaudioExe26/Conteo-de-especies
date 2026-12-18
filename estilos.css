@@ -140,3 +140,24 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:30px 0 1
 .bayas-progreso{display:flex;align-items:baseline;gap:10px;margin-top:4px;}
 .bayas-progreso span{font-family:'IBM Plex Mono',monospace;font-size:38px;font-weight:700;color:var(--cherry);}
 .bayas-progreso small{color:var(--muted);font-size:13px;}
+/* ---- estimación pera (admin) ---- */
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 18px;}
+.subnav button{border:1.5px solid var(--border);background:#fff;border-radius:20px;padding:7px 14px;font-family:'Inter',sans-serif;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer;}
+.subnav button.active{background:var(--cherry);border-color:var(--cherry);color:#fff;}
+.tabla-med{width:auto;}
+.tabla-med td{padding:2px 4px;}
+.tabla-med input{width:96px;padding:6px 7px;font-size:14px;text-align:right;}
+.tabla-med input[type=text]{text-align:left;width:120px;}
+.tabla-med .pres-calc{font-weight:600;color:var(--green-dark);min-width:60px;text-align:right;}
+.curva{display:flex;align-items:flex-end;gap:4px;margin:14px 0 4px;overflow-x:auto;padding-bottom:2px;}
+.cv-col{flex:1 0 34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;}
+.cv-bar{width:100%;max-width:30px;background:var(--cherry);border-radius:4px 4px 0 0;min-height:1px;}
+.cv-pct{font-size:10.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:2px;}
+.cv-lbl{font-size:11px;font-weight:600;margin-top:3px;}
+.h3sec{font-family:'Fraunces',serif;font-size:15px;color:var(--green-dark);margin:18px 0 8px;}
+.chk{display:flex;align-items:center;gap:6px;text-transform:none;font-weight:500;color:var(--ink);font-size:13.5px;margin:4px 0;letter-spacing:0;}
+.chk input{width:auto;}
+.chk-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px 14px;margin-top:8px;}
+.leaflet-tooltip.gps-num{background:transparent;border:none;box-shadow:none;color:#fff;font-weight:700;font-size:11px;padding:0;}
+.leaflet-tooltip.gps-num::before{display:none;}
+a.btn-link{display:inline-block;padding:10px 18px;border-radius:6px;background:var(--cherry);color:#fff;font-weight:600;font-size:13.5px;text-decoration:none;}
