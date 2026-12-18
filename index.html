@@ -35,6 +35,11 @@
   <button data-view="v-resumen">Mi resumen</button>
 </nav>
 
+<div id="bannerVersion" class="banner-version" style="display:none;">
+  <span>🔄 Hay una versión nueva de la app.</span>
+  <button id="btnActualizarApp">Actualizar ahora</button>
+</div>
+
 <div class="wrap">
   <div id="bannerConexion" class="note-box" style="display:none;margin-top:16px;"></div>
 
@@ -158,10 +163,7 @@
         <p class="sub" id="recapFinalTxt"></p>
         <div class="summary-strip" id="resumenFinal"></div>
         <div id="distFinal"></div>
-        <div class="grid" style="margin-top:12px;">
-          <div class="field"><label id="lblPeso">Peso medio (g)</label><input type="number" id="k-peso" step="1"></div>
-        </div>
-        <div class="suggest-box" id="estimacionFinal"></div>
+        <input type="hidden" id="k-peso">
         <div class="actions">
           <button class="btn btn-secondary" id="btnVolverPaso2b">← Seguir contando plantas</button>
           <button class="btn btn-primary" id="btnGuardarLabor">✔ Finalizar y enviar labor</button>
@@ -184,7 +186,7 @@
   <section id="v-resumen" class="view">
     <div class="card">
       <h2>Mi resumen</h2>
-      <p class="sub">Promedio por planta y kg/ha estimado de tus conteos, por especie y variedad.</p>
+      <p class="sub">Promedio por planta de tus conteos, por especie y variedad.</p>
       <div class="filter-row"><div class="field" style="margin:0;min-width:160px;"><label>Temporada</label><select id="resTemporada"></select></div></div>
       <div id="miResumen"></div>
     </div>
@@ -217,7 +219,12 @@ async function getBorrador(){
   try{ const d = await db.collection(COL_BORRADORES).doc(uidActual).get(); return d.exists ? d.data() : null; }catch(e){ return null; }
 }
 async function saveBorrador(b){ if(!uidActual) return; return escrituraOffline(()=>db.collection(COL_BORRADORES).doc(uidActual).set(b), true); }
-async function deleteBorrador(){ if(!uidActual) return; return escrituraOffline(()=>db.collection(COL_BORRADORES).doc(uidActual).delete(), true); }
+async function deleteBorrador(){
+  clearTimeout(borradorTimer); borradorPendientes.splice(0).forEach(r=>r());   // que no quede un guardado pendiente que lo reviva
+  try{ localStorage.removeItem('cf_borrador'); }catch(e){}   // también la copia del teléfono
+  if(!uidActual) return;
+  return escrituraOffline(()=>db.collection(COL_BORRADORES).doc(uidActual).delete(), true);
+}
 
 /* ================== NOMBRE DEL TRABAJADOR ================== */
 function pintarNombre(){ $('quienTxt').textContent = '🧑‍🌾 ' + (nombreTrabajador || 'sin nombre'); }
@@ -532,13 +539,10 @@ $('btnVolverPaso2b').addEventListener('click', mostrarPaso2);
 $('btnIrFinalizar').addEventListener('click', async ()=>{
   if(!muestrasTemp.length){ alert('Agrega al menos una planta antes de finalizar.'); return; }
   const c = await getCuartel(cuartelActualId);
-  $('lblPeso').textContent = ESPECIES[especieActual].pesoLbl;
-  if(!$('k-peso').value) $('k-peso').value = ESPECIES[especieActual].pesoDef;
   $('recapFinalTxt').innerHTML = `<span class="chip-esp">${icoEsp(especieActual)} ${nombreEsp(especieActual)}</span> <b>${esc(c?.nombre||'')}</b> · ${esc(c?.variedad||'')} · ${$('lc-fecha').value}`;
   pintarResumenFinal(c);
   irACStep(4);
 });
-$('k-peso').addEventListener('input', async ()=>{ pintarResumenFinal(await getCuartel(cuartelActualId)); persistirBorrador(); });
 function pintarResumenFinal(c){
   const uva = especieActual==='uva';
   const r = resumenLabor(especieActual, muestrasTemp);
@@ -551,13 +555,6 @@ function pintarResumenFinal(c){
     ${uva?`<div class="box"><div class="v">${r.racimosPampano===null?'—':fmt(r.racimosPampano,2)}</div><div class="l">racimos / pámpano</div></div>
            <div class="box"><div class="v">${fmt(r.bayasProm)}</div><div class="l">bayas / racimo (${r.nRacimosBayas} rac.)</div></div>`:''}`;
   $('distFinal').innerHTML = uva ? distBarUva(r) : '';
-  const dens = densidadDe(c), peso = parseFloat($('k-peso').value);
-  const kg = kgHa(especieActual, r, dens, peso);
-  $('estimacionFinal').innerHTML = kg===null
-    ? (dens ? 'Ingresa el peso medio para ver la estimación de kg/ha.' : 'El cuartel no tiene densidad (pl/ha) cargada; el administrador puede completarla.')
-    : `Estimación referencial: <b>${fmt(kg,0)} kg/ha</b>${c?.hectareas?` · <b>${fmt(kg*parseFloat(c.hectareas),0)} kg</b> en el cuartel (${c.hectareas} ha)`:''}` +
-      (uva ? `<br><span style="font-size:12px;">Racimos comerciales (conformados + semiconformados) × ${dens} pl/ha × ${peso} g/racimo. Los paludos no se consideran.</span>`
-           : `<br><span style="font-size:12px;">${fmt(r.prom)} frutos/planta × ${dens} pl/ha × ${peso} g/fruto.</span>`);
 }
 $('btnGuardarLabor').addEventListener('click', async ()=>{
   if(!muestrasTemp.length){ alert('No hay plantas contadas.'); return; }
@@ -570,7 +567,7 @@ $('btnGuardarLabor').addEventListener('click', async ()=>{
     variedad: c?.variedad||'', cuartelNombre: c?.nombre||'', productor: c?.productor||'', zona: c?.zona||'',
     fecha: $('lc-fecha').value, temporada: $('lc-temporada').value.trim(), responsable: $('lc-responsable').value.trim(),
     creadoPorUid: existente?.creadoPorUid || uidActual,
-    muestras: muestrasTemp, pesoMedio: parseFloat($('k-peso').value)||null,
+    muestras: muestrasTemp, pesoMedio: existente?.pesoMedio ?? null,   // la estimación la hace el administrador
     hacuartel: c?.hectareas||null, densidad: densidadDe(c),
     nPlantas: r.n, promedioPlanta: r.prom,
     creadoEn: existente?.creadoEn || new Date().toISOString(), actualizadoEn: new Date().toISOString()
@@ -579,6 +576,7 @@ $('btnGuardarLabor').addEventListener('click', async ()=>{
     await deleteBorrador();
     alert(editandoLabor ? 'Labor corregida y enviada.' : (navigator.onLine ? 'Labor enviada correctamente.' : 'Labor guardada en el teléfono. Se enviará sola apenas haya señal.'));
     await iniciarNuevaLabor(especieActual);
+    intentarActualizar();
   } else alert('No se pudo enviar la labor. Revisa la señal e inténtalo de nuevo; tu conteo no se ha perdido.');
 });
 $('btnDescartar').addEventListener('click', async ()=>{
@@ -647,7 +645,7 @@ async function renderMisLabores(){
 }
 window.verLabor = async id=>{
   const l = (await misLabores()).find(x=>x.id===id); if(!l) return;
-  abrirModal('Detalle de la labor', htmlDetalleLabor(l));
+  abrirModal('Detalle de la labor', htmlDetalleLabor(l, {sinKg:true}));
 };
 window.corregirLabor = async id=>{
   const l = (await misLabores()).find(x=>x.id===id); if(!l) return;
@@ -674,9 +672,41 @@ async function renderMiResumen(){
   const fT = $('resTemporada'), prev = fT.value;
   fT.innerHTML = temps.length ? temps.map(t=>`<option>${esc(t)}</option>`).join('') : '<option value="">—</option>';
   if(prev && temps.includes(prev)) fT.value = prev;
-  const draw = ()=> $('miResumen').innerHTML = tarjetasResumen(ls.filter(c=>c.temporada===fT.value));
+  const draw = ()=> $('miResumen').innerHTML = tarjetasResumen(ls.filter(c=>c.temporada===fT.value), {sinKg:true});
   fT.onchange = draw; draw();
 }
+
+/* ================== ACTUALIZACIONES AUTOMÁTICAS ================== */
+// Nunca recarga a mitad de una planta: si hay un conteo en curso, muestra el aviso y
+// actualiza sola apenas se envía la labor o el trabajador vuelve al paso 1 sin nada pendiente.
+let hayVersionNueva = false;
+const conteoEnCurso = ()=> muestrasTemp.length>0 || entradasActuales.length>0 || bayasActuales.length>0;
+let versionRemota = null;
+async function aplicarActualizacion(){
+  // resguardo: una sola recarga automática por versión (evita recargas en bucle si version.json y comun.js no coinciden)
+  try{ if(sessionStorage.getItem('cf_recargaPara')===versionRemota){ $('bannerVersion').style.display='flex'; return; } sessionStorage.setItem('cf_recargaPara', versionRemota); }catch(e){}
+  try{ await persistirBorrador(); }catch(e){}
+  try{ const r = await navigator.serviceWorker?.getRegistration(); if(r) await r.update(); }catch(e){}
+  location.reload();
+}
+function intentarActualizar(){ if(hayVersionNueva && !conteoEnCurso()) aplicarActualizacion(); }
+async function revisarVersion(){
+  if(hayVersionNueva || !navigator.onLine) return;
+  const nueva = await hayVersionNuevaDisponible();
+  if(!nueva) return;
+  hayVersionNueva = true; versionRemota = nueva;
+  $('bannerVersion').style.display = 'flex';
+  intentarActualizar();
+}
+$('btnActualizarApp').addEventListener('click', ()=>{
+  if(conteoEnCurso() && !confirm('Tienes un conteo en curso. Queda guardado y lo retomas igual después de actualizar. ¿Actualizar ahora?')) return;
+  try{ sessionStorage.removeItem('cf_recargaPara'); }catch(e){}
+  aplicarActualizacion();
+});
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') revisarVersion(); });
+window.addEventListener('online', revisarVersion);
+setInterval(revisarVersion, 15*60*1000);
+setTimeout(revisarVersion, 4000);
 
 /* ================== ARRANQUE: sesión anónima automática (como QC Cosecha) ================== */
 actualizarEstadoConexion();

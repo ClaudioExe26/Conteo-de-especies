@@ -161,3 +161,6 @@ footer.foot{text-align:center;color:var(--muted);font-size:12px;padding:30px 0 1
 .leaflet-tooltip.gps-num{background:transparent;border:none;box-shadow:none;color:#fff;font-weight:700;font-size:11px;padding:0;}
 .leaflet-tooltip.gps-num::before{display:none;}
 a.btn-link{display:inline-block;padding:10px 18px;border-radius:6px;background:var(--cherry);color:#fff;font-weight:600;font-size:13.5px;text-decoration:none;}
+/* ---- aviso de versión nueva ---- */
+.banner-version{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:#FFF4D6;border-bottom:2px solid var(--gold);padding:10px 14px;font-size:14px;font-weight:600;color:#5a4620;}
+.banner-version button{background:var(--cherry);color:#fff;border:none;border-radius:20px;padding:7px 16px;font-weight:700;font-size:13px;cursor:pointer;}

@@ -38,6 +38,17 @@ const COL_CUARTELES  = 'cuartelesFrutos';
 const COL_CONTEOS    = 'conteosFrutos';
 const COL_BORRADORES = 'borradoresFrutos';
 
+// Versión de la app. Al publicar cambios, sube este número Y el de version.json (deben quedar iguales).
+const APP_VERSION = '2026-12-18b';
+async function hayVersionNuevaDisponible(){
+  try{
+    const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) return false;
+    const v = (await r.json()).version;
+    return (!!v && v !== APP_VERSION) ? v : false;
+  }catch(e){ return false; }
+}
+
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -152,7 +163,8 @@ function distBarUva(r){
 function etiquetaTipo(t){ return t==='frutos' ? 'Frutos' : (CATS_UVA[t]?.lbl || t); }
 
 // Tarjetas de resumen por especie y variedad (las usan el resumen del trabajador y el del admin)
-function tarjetasResumen(conteos){
+function tarjetasResumen(conteos, opt){
+  const sinKg = opt && opt.sinKg;
   if(!conteos.length) return '<div class="empty">Aún no hay conteos guardados para esta selección.</div>';
   const grupos = {};
   conteos.forEach(c=>{ const k=c.especie+'|'+c.variedad; (grupos[k]=grupos[k]||{especie:c.especie, variedad:c.variedad, labores:[]}).labores.push(c); });
@@ -163,7 +175,7 @@ function tarjetasResumen(conteos){
     const uva = g.especie==='uva';
     return `<div class="varcard"><div class="vname">${icoEsp(g.especie)} ${esc(g.variedad)}</div>
       <div style="font-size:12px;color:var(--muted);">${nombreEsp(g.especie)} · ${g.labores.length} labor(es) · ${new Set(g.labores.map(l=>l.cuartelId)).size} cuartel(es)</div>
-      <div class="vmeta"><div>Plantas<span>${r.n}</span></div><div>${uva?'Racimos':'Frutos'}/planta<span>${fmt(r.prom)}</span></div><div>CV<span>${r.cv===null?'—':fmt(r.cv,0)+'%'}</span></div><div>kg/ha est.<span>${kgProm===null?'—':fmt(kgProm,0)}</span></div></div>
+      <div class="vmeta"><div>Plantas<span>${r.n}</span></div><div>${uva?'Racimos':'Frutos'}/planta<span>${fmt(r.prom)}</span></div><div>CV<span>${r.cv===null?'—':fmt(r.cv,0)+'%'}</span></div>${sinKg?'':`<div>kg/ha est.<span>${kgProm===null?'—':fmt(kgProm,0)}</span></div>`}</div>
       ${uva?distBarUva(r):''}${uva&&r.bayasProm!==null?`<div style="font-size:12px;color:var(--muted);margin-top:6px;">Bayas por racimo: <b style="color:var(--ink)">${fmt(r.bayasProm)}</b> (${r.nRacimosBayas} racimos contados)</div>`:''}</div>`;
   }).join('') + '</div>';
 }
@@ -217,7 +229,8 @@ async function exportarExcel(nombreArchivo, hojas){
 }
 
 /* ---------- detalle de una labor (modal) ---------- */
-function htmlDetalleLabor(l){
+function htmlDetalleLabor(l, opt){
+  const sinKg = opt && opt.sinKg;
   const uva = l.especie==='uva';
   const r = resumenLabor(l.especie, l.muestras||[]);
   const kg = kgHa(l.especie, r, l.densidad, l.pesoMedio);
@@ -226,7 +239,7 @@ function htmlDetalleLabor(l){
       <div class="box"><div class="v">${r.n}</div><div class="l">plantas</div></div>
       <div class="box"><div class="v">${fmt(r.prom)}</div><div class="l">${uva?'racimos':'frutos'} / planta</div></div>
       <div class="box"><div class="v">${r.cv===null?'—':fmt(r.cv,0)+'%'}</div><div class="l">CV</div></div>
-      <div class="box"><div class="v">${kg===null?'—':fmt(kg,0)}</div><div class="l">kg/ha est.</div></div>
+      ${sinKg?'':`<div class="box"><div class="v">${kg===null?'—':fmt(kg,0)}</div><div class="l">kg/ha est.</div></div>`}
       ${uva?`<div class="box"><div class="v">${fmt(r.bayasProm)}</div><div class="l">bayas / racimo</div></div>`:''}
     </div>${uva?distBarUva(r):''}`;
   h += '<div class="scroll-x" style="margin-top:12px;"><table><thead><tr><th>Hilera</th><th>Planta</th>' + (uva?'<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th><th>Bayas en 5 racimos</th>':'<th>Frutos</th>') + '<th>Ingresos (hora · valor)</th></tr></thead><tbody>' +
