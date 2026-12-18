@@ -50,7 +50,7 @@
   <button data-view="v-labores">Labores</button>
   <button data-view="v-cuarteles">Cuarteles</button>
   <button data-view="v-estimacion">Estimaciones</button>
-  <button data-view="v-gps">Mapa GPS (demo)</button>
+  <button data-view="v-gps">Mapa de plantas</button>
 </nav>
 
 <div class="wrap">
@@ -222,15 +222,21 @@
     </div>
   </section>
 
-  <!-- MAPA GPS (DEMOSTRACIÓN) -->
+  <!-- MAPA DE PLANTAS (GPS) -->
   <section id="v-gps" class="view">
     <div class="card">
-      <h2>Mapa de plantas contadas <span class="pend">Demostración</span></h2>
-      <div class="note-box">Vista de prueba con <b>datos de ejemplo</b>. La captura de ubicación <b>no está activa</b> en la app de los trabajadores; cuando se active, aquí aparecerán las plantas reales de cada labor.</div>
-      <div id="mapaDemo" style="height:430px;border-radius:10px;overflow:hidden;border:1px solid var(--border);"></div>
+      <h2>Mapa de plantas contadas</h2>
+      <p class="sub">Cada punto es una planta, con la ubicación que tomó el teléfono mientras se contaba. El color compara la planta con el promedio de su labor. Toca un punto para ver "Cómo llegar".</p>
+      <div class="filter-row">
+        <div class="field" style="margin:0;min-width:320px;flex:1;"><label>Labor</label><select id="gpsLabor" style="max-width:none;"></select></div>
+        <button class="btn btn-secondary" id="btnGpsEjemplo">Ver ejemplo</button>
+      </div>
+      <div id="gpsAviso"></div>
+      <div id="mapaPlantas" style="height:450px;border-radius:10px;overflow:hidden;border:1px solid var(--border);"></div>
+      <div id="gpsLeyenda" class="sub" style="margin-top:8px;"></div>
       <div class="grid" style="margin-top:14px;">
         <div id="gpsFicha" class="varcard"></div>
-        <div id="gpsLista"></div>
+        <div id="gpsLista" class="scroll-x"></div>
       </div>
     </div>
   </section>
@@ -254,14 +260,14 @@ const opciones = (lista, todas) => `<option value="">${todas}</option>` + lista.
 function rellenar(sel, html){ const prev = sel.value; sel.innerHTML = html; if([...sel.options].some(o=>o.value===prev)) sel.value = prev; }
 
 /* ================== NAVEGACIÓN ================== */
-function activarVista(view){
+function activarVista(view, laborId){
   document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('active', x.dataset.view===view));
   document.querySelectorAll('section.view').forEach(x=>x.classList.toggle('active', x.id===view));
   if(view==='v-resumen') renderResumen();
   if(view==='v-labores') renderLabores();
   if(view==='v-cuarteles'){ limpiarFormCuartel(); renderCuarteles(); }
   if(view==='v-estimacion') mostrarEspeciesEstimacion();
-  if(view==='v-gps') abrirMapaDemo();
+  if(view==='v-gps') abrirMapa(laborId);
 }
 document.querySelectorAll('nav.tabs button').forEach(b=> b.addEventListener('click', ()=>activarVista(b.dataset.view)));
 
@@ -304,7 +310,9 @@ async function renderLabores(){
   $('btnExportar').onclick = ()=> exportarLabores(filt, 'conteo_frutos_' + fechaLocalHoy() + '.xlsx');
   draw();
 }
-window.verLabor = async id=>{ const l = (await listLabores()).find(x=>x.id===id); if(l) abrirModal('Detalle de la labor', htmlDetalleLabor(l)); };
+window.verLabor = async id=>{ const l = (await listLabores()).find(x=>x.id===id); if(!l) return;
+  const conGps = (l.muestras||[]).some(m=>m.gps);
+  abrirModal('Detalle de la labor', (conGps?`<div style="margin-bottom:10px;"><button class="btn btn-secondary btn-sm" onclick="mapaDeLabor('${l.id}')">🗺️ Ver plantas en el mapa</button></div>`:'') + htmlDetalleLabor(l)); };
 window.borrarLabor = async id=>{
   const l = (await listLabores()).find(x=>x.id===id); if(!l) return;
   if(!confirm(`¿Borrar la labor del ${l.fecha} (${l.cuartelNombre}, ${l.responsable||'sin responsable'})? No se puede deshacer.`)) return;
@@ -406,41 +414,74 @@ document.querySelectorAll('.est-esp').forEach(b=> b.addEventListener('click', ()
 }));
 $('btnVolverEspecies').addEventListener('click', mostrarEspeciesEstimacion);
 
-/* ================== MAPA GPS (DEMOSTRACIÓN, datos de ejemplo) ================== */
-let mapaDemo = null;
-const DEMO_PLANTAS = (()=>{   // cuartel de ejemplo cerca de San Fernando (O'Higgins)
-  const base = [-34.6312, -70.9875], pts = [];
-  const datos = [[3,8,34,6],[5,5,40,7],[8,12,22,9],[10,3,15,24],[13,18,31,8],[16,9,27,11],[19,14,36,5],[22,6,19,14]];
-  datos.forEach(([h,p,rac,acc],i)=> pts.push({n:i+1, h, p, rac, acc, lat: base[0] + p*0.000045, lng: base[1] + h*0.000042}));
-  return pts;
-})();
-function colorCarga(r){ return r>=30 ? '#4C7A47' : (r>=20 ? '#B8862F' : '#C0504A'); }
-function fichaGps(p){
-  $('gpsFicha').innerHTML = `<div class="vname">Planta ${p.n} · Hilera ${p.h} · Planta ${p.p}</div>
-    <div style="font-size:13px;color:var(--muted);margin:4px 0 8px;">${p.rac} racimos (dato de ejemplo)</div>
-    <div style="font-size:12.5px;margin-bottom:10px;">Precisión GPS: <span class="pend" style="${p.acc>20?'':'background:#E3F0E1;color:var(--ok);'}">±${p.acc} m</span>${p.acc>20?' · poco confiable, guiarse por hilera/planta':''}</div>
-    <a class="btn-link" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking">🧭 Cómo llegar (Google Maps)</a>`;
-}
-function abrirMapaDemo(){
-  if(typeof L==='undefined'){ $('mapaDemo').innerHTML = '<div class="empty">No se pudo cargar el mapa. Revisa la conexión.</div>'; return; }
-  if(!mapaDemo){
-    mapaDemo = L.map('mapaDemo');
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:20, maxNativeZoom:19, attribution:'Imagen © Esri'}).addTo(mapaDemo);
-    const capas = [];
-    DEMO_PLANTAS.forEach(p=>{
-      L.circle([p.lat,p.lng], {radius:p.acc, color:p.acc>20?'#FFD54F':'#fff', weight:1, dashArray:p.acc>20?'4 4':null, fillOpacity:.08}).addTo(mapaDemo);
-      const m = L.circleMarker([p.lat,p.lng], {radius:11, color:'#fff', weight:2, fillColor:colorCarga(p.rac), fillOpacity:1}).addTo(mapaDemo)
-        .bindTooltip(String(p.n), {permanent:true, direction:'center', className:'gps-num'});
-      m.on('click', ()=>fichaGps(p)); capas.push(m);
-    });
-    mapaDemo.fitBounds(L.featureGroup(capas).getBounds().pad(0.4));
-    $('gpsLista').innerHTML = '<table><thead><tr><th>#</th><th>Hilera</th><th>Planta</th><th>Racimos</th><th>Precisión</th></tr></thead><tbody>' +
-      DEMO_PLANTAS.map(p=>`<tr style="cursor:pointer" onclick="fichaGpsN(${p.n})"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colorCarga(p.rac)}"></span> ${p.n}</td><td>${p.h}</td><td>${p.p}</td><td>${p.rac}</td><td>±${p.acc} m</td></tr>`).join('') + '</tbody></table>';
-    fichaGps(DEMO_PLANTAS[1]);
+/* ================== MAPA DE PLANTAS (GPS) ================== */
+let mapaPlantas = null, capaPuntos = null, puntosActuales = [];
+// cuartel de ejemplo cerca de San Fernando (O'Higgins), solo para "Ver ejemplo"
+const EJEMPLO_PLANTAS = [[3,8,34,6],[5,5,40,7],[8,12,22,9],[10,3,15,24],[13,18,31,8],[16,9,27,11],[19,14,36,5],[22,6,19,14]]
+  .map(([h,p,v,acc],i)=>({n:i+1, hilera:h, planta:p, valor:v, acc, lat:-34.6312+p*0.000045, lng:-70.9875+h*0.000042}));
+function colorRel(v, prom){ if(!prom) return '#9C1866'; const r = v/prom; return r>=1.1 ? '#4C7A47' : (r<=0.9 ? '#C0504A' : '#B8862F'); }
+function asegurarMapa(){
+  if(typeof L==='undefined'){ $('mapaPlantas').innerHTML = '<div class="empty">No se pudo cargar el mapa. Revisa la conexión.</div>'; return false; }
+  if(!mapaPlantas){
+    mapaPlantas = L.map('mapaPlantas');
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:21, maxNativeZoom:19, attribution:'Imagen © Esri'}).addTo(mapaPlantas);
+    capaPuntos = L.layerGroup().addTo(mapaPlantas);
   }
-  setTimeout(()=>mapaDemo.invalidateSize(), 150);
+  return true;
 }
-window.fichaGpsN = n=>{ const p = DEMO_PLANTAS.find(x=>x.n===n); fichaGps(p); mapaDemo.setView([p.lat,p.lng], 19); };
+function pintarPuntos(puntos, unidad, ejemplo){
+  if(!asegurarMapa()) return;
+  puntosActuales = puntos;
+  capaPuntos.clearLayers();
+  const prom = puntos.length ? puntos.reduce((s,p)=>s+p.valor,0)/puntos.length : 0;
+  const marcas = [];
+  puntos.forEach(p=>{
+    L.circle([p.lat,p.lng], {radius:p.acc, color:p.acc>20?'#FFD54F':'#fff', weight:1, dashArray:p.acc>20?'4 4':null, fillOpacity:.08}).addTo(capaPuntos);
+    const m = L.circleMarker([p.lat,p.lng], {radius:11, color:'#fff', weight:2, fillColor:colorRel(p.valor,prom), fillOpacity:1}).addTo(capaPuntos)
+      .bindTooltip(String(p.n), {permanent:true, direction:'center', className:'gps-num'});
+    m.on('click', ()=>fichaPlanta(p, unidad, ejemplo)); marcas.push(m);
+  });
+  if(marcas.length) mapaPlantas.fitBounds(L.featureGroup(marcas).getBounds().pad(0.3), {maxZoom:19});
+  setTimeout(()=>mapaPlantas.invalidateSize(), 150);
+  $('gpsLeyenda').innerHTML = puntos.length ? `Promedio de la labor: <b>${fmt(prom)} ${unidad}/planta</b> · <span style="color:#4C7A47">●</span> 10% o más sobre el promedio · <span style="color:#B8862F">●</span> cerca del promedio · <span style="color:#C0504A">●</span> 10% o más bajo el promedio · círculo amarillo punteado = ubicación imprecisa (más de 20 m)` : '';
+  $('gpsLista').innerHTML = puntos.length ? '<table><thead><tr><th>#</th><th>Hilera</th><th>Planta</th><th>'+unidad.charAt(0).toUpperCase()+unidad.slice(1)+'</th><th>Precisión</th><th></th></tr></thead><tbody>' +
+    puntos.map(p=>`<tr style="cursor:pointer" onclick="verPlantaN(${p.n})"><td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${colorRel(p.valor,prom)}"></span> ${p.n}</td><td>${esc(p.hilera)}</td><td>${esc(p.planta)}</td><td>${p.valor}</td><td>±${Math.round(p.acc)} m</td><td><a href="${urlComoLlegar(p)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">ir</a></td></tr>`).join('') + '</tbody></table>' : '';
+  if(puntos.length) fichaPlanta(puntos[0], unidad, ejemplo); else $('gpsFicha').innerHTML = '';
+}
+let unidadActual = 'frutos', ejemploActual = false;
+function fichaPlanta(p, unidad, ejemplo){
+  unidadActual = unidad; ejemploActual = ejemplo;
+  $('gpsFicha').innerHTML = `<div class="vname">#${p.n} · Hilera ${esc(p.hilera)} · Planta ${esc(p.planta)}</div>
+    <div style="font-size:13px;color:var(--muted);margin:4px 0 8px;">${p.valor} ${unidad}${ejemplo?' (dato de ejemplo)':''}${p.extra?' · '+p.extra:''}</div>
+    <div style="font-size:12.5px;margin-bottom:10px;">Precisión GPS: <span class="pend" style="${p.acc>20?'':'background:#E3F0E1;color:var(--ok);'}">±${Math.round(p.acc)} m</span>${p.acc>20?' · poco confiable, guíate por la hilera y la planta':''}</div>
+    <a class="btn-link" target="_blank" rel="noopener" href="${urlComoLlegar(p)}">🧭 Cómo llegar (Google Maps)</a>`;
+}
+window.verPlantaN = n=>{ const p = puntosActuales.find(x=>x.n===n); if(!p) return; fichaPlanta(p, unidadActual, ejemploActual); mapaPlantas.setView([p.lat,p.lng], 19); };
+async function abrirMapa(laborId){
+  const ls = (await listLabores(true)).filter(l=>(l.muestras||[]).some(m=>m.gps)).sort((a,b)=>((b.fecha||'')+(b.actualizadoEn||'')).localeCompare((a.fecha||'')+(a.actualizadoEn||'')));
+  $('gpsLabor').innerHTML = ls.length ? ls.map(l=>{ const n = l.muestras.filter(m=>m.gps).length;
+    return `<option value="${l.id}">${fCortaAdm(l.fecha)} · ${nombreEsp(l.especie)} · ${esc(l.productor||'')} · ${esc(l.cuartelNombre||'')} · ${esc(l.responsable||'')} (${n}/${l.muestras.length} plantas con ubicación)</option>`; }).join('')
+    : '<option value="">Aún no hay labores con ubicación</option>';
+  if(laborId && ls.some(l=>l.id===laborId)) $('gpsLabor').value = laborId;
+  $('gpsAviso').innerHTML = ls.length ? '' : '<div class="note-box">Todavía no hay plantas con ubicación. Aparecerán cuando los trabajadores cuenten con la versión nueva de la app (pide permiso de ubicación al contar la primera planta). Mientras tanto puedes tocar "Ver ejemplo".</div>';
+  $('gpsLabor').onchange = ()=>dibujarLaborMapa(ls);
+  if(ls.length) dibujarLaborMapa(ls); else pintarPuntos([], 'frutos', false);
+}
+function dibujarLaborMapa(ls){
+  const l = ls.find(x=>x.id===$('gpsLabor').value); if(!l) return;
+  const uva = l.especie==='uva';
+  const puntos = (l.muestras||[]).map((m,i)=>({m,i})).filter(x=>x.m.gps).map(({m,i})=>({n:i+1, hilera:m.hilera, planta:m.planta, valor: uva?(m.racimos||0):(m.frutos||0),
+    lat:m.gps.lat, lng:m.gps.lng, acc:m.gps.acc, extra: m.gps.t ? 'contada a las '+new Date(m.gps.t).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit',hour12:false}) : ''}));
+  const sin = (l.muestras||[]).length - puntos.length;
+  $('gpsAviso').innerHTML = sin ? `<div class="note-box">${sin} planta(s) de esta labor no tienen ubicación (sin permiso, sin señal o contadas con la versión anterior).</div>` : '';
+  pintarPuntos(puntos, uva?'racimos':'frutos', false);
+}
+const fCortaAdm = f => f ? f.slice(8,10)+'-'+f.slice(5,7)+'-'+f.slice(0,4) : '—';
+$('btnGpsEjemplo').addEventListener('click', ()=>{
+  $('gpsAviso').innerHTML = '<div class="note-box">Estás viendo un <b>ejemplo</b> con datos inventados. Elige una labor arriba para volver a los datos reales.</div>';
+  pintarPuntos(EJEMPLO_PLANTAS, 'racimos', true);
+});
+window.mapaDeLabor = id=>{ document.getElementById('modalDetalle').style.display='none'; activarVista('v-gps', id); };
 
 /* ================== LOGIN (solo administradores) ================== */
 function mensajeErrorAuth(e){

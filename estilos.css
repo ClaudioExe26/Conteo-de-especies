@@ -173,3 +173,7 @@ a.btn-link{display:inline-block;padding:10px 18px;border-radius:6px;background:v
 .est-esp small.pronto{background:var(--bg);border-radius:20px;padding:2px 10px;}
 .est-esp:hover{border-color:var(--cherry);background:#FDEEF5;}
 .est-esp[data-est="pera"]{border-color:var(--cherry);}
+/* ---- GPS en el conteo ---- */
+.gps-estado{font-size:12.5px;color:var(--muted);margin:2px 0 6px;min-height:18px;}
+.gps-estado.gps-ok{color:var(--ok);font-weight:600;}
+.gps-estado.gps-mal{color:var(--gold);font-weight:600;}

@@ -93,6 +93,7 @@
       <!-- PASO 3: CONTEO -->
       <div class="stepview" id="cstep-3">
         <h2 style="margin-bottom:2px;" id="plantaActualTxt"></h2>
+        <div id="gpsEstado" class="gps-estado"></div>
         <p class="sub" style="margin-bottom:12px;">Ingresa lo que contaste (uno o varios brazos juntos) y súmalo. Lo que vale es el total de la planta completa.</p>
         <div id="editandoPlantaAviso" class="note-box" style="display:none;"></div>
 
@@ -203,6 +204,7 @@ try{ nombreTrabajador = localStorage.getItem('cf_nombre') || ''; }catch(e){}
 
 let especieActual = null, cuartelActualId = null, laborId = null, editandoLabor = false;
 let muestrasTemp = [], entradasActuales = [], bayasActuales = [], editandoMuestraIndex = null, promedioHistSesion = undefined;
+let gpsMejor = null, gpsWatch = null, gpsError = '';
 let cacheMisLabores = null;
 
 /* ================== FIRESTORE (solo lo propio) ================== */
@@ -336,7 +338,7 @@ function renderTablaMuestras(c){
       h += `<tr><td>${i+1}</td><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td>` + (uva
         ? `<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td><td>${promBayas(m)===null?'—':fmt(promBayas(m))+' <small>('+bayasDe(m).length+')</small>'}</td>`
         : `<td><b>${m.frutos}</b></td>`) +
-        `<td>${(m.entradas||[]).length}</td><td style="white-space:nowrap;"><button class="icon-edit" onclick="revisarMuestra(${i})">editar</button><button class="icon-del" onclick="quitarMuestra(${i})">quitar</button></td></tr>`;
+        `<td>${(m.entradas||[]).length}${m.gps?` <span title="±${Math.round(m.gps.acc)} m">📍</span>`:''}</td><td style="white-space:nowrap;"><button class="icon-edit" onclick="revisarMuestra(${i})">editar</button><button class="icon-del" onclick="quitarMuestra(${i})">quitar</button></td></tr>`;
     });
     $('tablaMuestras').innerHTML = h + '</tbody></table>';
   }
@@ -361,8 +363,41 @@ $('btnPaso2').addEventListener('click', ()=>{
   if(dup>=0 && !confirm(`La hilera ${hilera} / planta ${planta} ya está en esta labor. ¿Contarla de nuevo como otra planta? (Cancelar para no duplicar; usa "editar" en la tabla)`)) return;
   editandoMuestraIndex = null; entradasActuales = []; bayasActuales = [];
   $('editandoPlantaAviso').style.display='none';
+  gpsIniciar(null);
   abrirPaso3();
 });
+
+/* ================== UBICACIÓN (GPS) DE CADA PLANTA ================== */
+// Se toma en segundo plano mientras se cuenta la planta y se guarda la lectura más precisa.
+// Si no hay permiso o señal, el conteo sigue igual (la planta queda sin ubicación).
+function gpsPintar(){
+  const el = $('gpsEstado'); if(!el) return;
+  if(gpsMejor){
+    const malo = gpsMejor.acc > 20;
+    el.className = 'gps-estado ' + (malo ? 'gps-mal' : 'gps-ok');
+    el.textContent = `📍 Ubicación tomada ±${Math.round(gpsMejor.acc)} m` + (malo ? ' · poca precisión, sigue mejorando' : '');
+  } else if(gpsError){
+    el.className = 'gps-estado gps-mal'; el.textContent = '📍 ' + gpsError;
+  } else if(gpsWatch!==null){
+    el.className = 'gps-estado'; el.textContent = '📍 Buscando ubicación…';
+  } else el.textContent = '';
+}
+function gpsDetener(){ if(gpsWatch!==null && navigator.geolocation){ navigator.geolocation.clearWatch(gpsWatch); } gpsWatch = null; }
+function gpsIniciar(previa){
+  gpsDetener(); gpsError = ''; gpsMejor = previa ? {...previa} : null;
+  if(!('geolocation' in navigator)){ gpsError = 'Este teléfono no entrega ubicación'; gpsPintar(); return; }
+  gpsWatch = navigator.geolocation.watchPosition(pos=>{
+    const l = {lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, t: new Date().toISOString()};
+    if(!gpsMejor || l.acc < gpsMejor.acc) gpsMejor = l;
+    gpsError = ''; gpsPintar();
+    if(gpsMejor.acc <= 5) gpsDetener();   // ya es muy buena, se ahorra batería
+  }, err=>{
+    gpsError = err.code===1 ? 'Sin permiso de ubicación (puedes contar igual; actívalo en los ajustes del navegador)' : 'Sin señal GPS por ahora; se sigue intentando';
+    if(err.code===1) gpsDetener();
+    gpsPintar();
+  }, {enableHighAccuracy:true, maximumAge:0, timeout:60000});
+  gpsPintar();
+}
 
 /* ================== PASO 3 ================== */
 function abrirPaso3(){
@@ -417,6 +452,7 @@ window.editarEntrada = id=>{
 };
 $('btnVolverPaso2').addEventListener('click', async ()=>{
   if(entradasActuales.length && !confirm('Esta planta tiene ingresos sin confirmar. ¿Volver igual?')) return;
+  gpsDetener();
   await mostrarPaso2();
 });
 $('btnCerrarPlanta').addEventListener('click', ()=>{
@@ -511,6 +547,8 @@ $('btnConfirmarPlanta').addEventListener('click', async ()=>{
     }
   }
   const muestra = {hilera: $('m-hilera').value, planta: $('m-planta').value, ...t, entradas: [...entradasActuales]};
+  if(gpsMejor) muestra.gps = {lat: +gpsMejor.lat.toFixed(7), lng: +gpsMejor.lng.toFixed(7), acc: Math.round(gpsMejor.acc*10)/10, t: gpsMejor.t};
+  gpsDetener(); gpsMejor = null; gpsError = '';
   if(especieActual==='uva'){ muestra.bayas = [...bayasActuales]; muestra.bayasProm = bayasActuales.length ? Math.round(bayasActuales.reduce((s,v)=>s+v,0)/bayasActuales.length*10)/10 : null; }
   if(editandoMuestraIndex!==null){ muestrasTemp[editandoMuestraIndex] = muestra; editandoMuestraIndex = null; }
   else muestrasTemp.push(muestra);
@@ -531,6 +569,7 @@ window.revisarMuestra = i=>{
   bayasActuales = (m.bayas||[]).map(Number);
   $('editandoPlantaAviso').style.display='block';
   $('editandoPlantaAviso').innerHTML = `Estás editando la planta hilera ${esc(m.hilera)} / planta ${esc(m.planta)}.`;
+  if(m.gps){ gpsDetener(); gpsMejor = {...m.gps}; gpsError = ''; gpsPintar(); } else gpsIniciar(null);
   abrirPaso3();
 };
 
@@ -596,7 +635,7 @@ function persistirBorrador(){
     const b = {
       id: laborId, esEdicion: editandoLabor, especie: especieActual, cuartelId: cuartelActualId,
       fecha: $('lc-fecha').value, temporada: $('lc-temporada').value, responsable: $('lc-responsable').value,
-      muestras: muestrasTemp, entradasActuales, bayasActuales, editandoMuestraIndex,
+      muestras: muestrasTemp, entradasActuales, bayasActuales, editandoMuestraIndex, gpsActual: gpsMejor,
       mHilera: $('m-hilera').value, mPlanta: $('m-planta').value, pesoMedio: $('k-peso').value,
       actualizadoEn: new Date().toISOString()
     };
@@ -625,6 +664,7 @@ async function abrirTabConteo(){
     if(entradasActuales.length && b.mHilera!=='' && b.mPlanta!==''){
       $('editandoPlantaAviso').style.display = editandoMuestraIndex!==null ? 'block':'none';
       $('editandoPlantaAviso').innerHTML = `Estás editando la planta hilera ${esc(b.mHilera)} / planta ${esc(b.mPlanta)}.`;
+      gpsIniciar(b.gpsActual || null);
       abrirPaso3();
       if(especieActual==='uva' && bayasActuales.length) mostrarBayas();   // retoma en el conteo de bayas
     } else await mostrarPaso2();

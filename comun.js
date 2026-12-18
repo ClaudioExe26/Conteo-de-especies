@@ -39,7 +39,7 @@ const COL_CONTEOS    = 'conteosFrutos';
 const COL_BORRADORES = 'borradoresFrutos';
 
 // Versión de la app. Al publicar cambios, sube este número Y el de version.json (deben quedar iguales).
-const APP_VERSION = '2026-12-18b';
+const APP_VERSION = '2026-12-18c';
 async function hayVersionNuevaDisponible(){
   try{
     const r = await fetch('version.json?t=' + Date.now(), {cache:'no-store'});
@@ -199,9 +199,10 @@ async function exportarLabores(labores, nombreArchivo){
   const plantas = [], ingresos = [];
   labores.forEach(f=> (f.muestras||[]).forEach(m=>{
     const id = {Fecha:f.fecha, Especie:nombreEsp(f.especie), Productor:f.productor, Cuartel:f.cuartelNombre, Variedad:f.variedad, Responsable:f.responsable||'', Hilera:m.hilera, Planta:m.planta};
+    const geo = {Latitud: m.gps?.lat ?? '', Longitud: m.gps?.lng ?? '', 'Precisión GPS (m)': m.gps ? Math.round(m.gps.acc) : ''};
     plantas.push(f.especie==='uva'
-      ? {...id, Racimos:m.racimos, Conformados:m.conformados, Semiconformados:m.semiconformados, Paludos:m.paludos, 'Pámpanos':m.pampanos, ...Object.fromEntries(Array.from({length:RACIMOS_BAYAS},(_,i)=>['Bayas R'+(i+1), bayasDe(m)[i] ?? ''])), 'Bayas / racimo (prom.)':round(promBayas(m),1), Ingresos:(m.entradas||[]).length}
-      : {...id, Frutos:m.frutos, Ingresos:(m.entradas||[]).length});
+      ? {...id, ...geo, Racimos:m.racimos, Conformados:m.conformados, Semiconformados:m.semiconformados, Paludos:m.paludos, 'Pámpanos':m.pampanos, ...Object.fromEntries(Array.from({length:RACIMOS_BAYAS},(_,i)=>['Bayas R'+(i+1), bayasDe(m)[i] ?? ''])), 'Bayas / racimo (prom.)':round(promBayas(m),1), Ingresos:(m.entradas||[]).length}
+      : {...id, ...geo, Frutos:m.frutos, Ingresos:(m.entradas||[]).length});
     (m.entradas||[]).forEach((e,j)=> ingresos.push({...id, '# ingreso':j+1, Hora:e.hora||'', Tipo:etiquetaTipo(e.tipo), Valor:e.valor}));
   }));
   await exportarExcel(nombreArchivo, [{nombre:'Labores', filas:filasLab},{nombre:'Plantas', filas:plantas},{nombre:'Ingresos', filas:ingresos}]);
@@ -229,6 +230,7 @@ async function exportarExcel(nombreArchivo, hojas){
 }
 
 /* ---------- detalle de una labor (modal) ---------- */
+function urlComoLlegar(g){ return `https://www.google.com/maps/dir/?api=1&destination=${g.lat},${g.lng}&travelmode=walking`; }
 function htmlDetalleLabor(l, opt){
   const sinKg = opt && opt.sinKg;
   const uva = l.especie==='uva';
@@ -242,8 +244,8 @@ function htmlDetalleLabor(l, opt){
       ${sinKg?'':`<div class="box"><div class="v">${kg===null?'—':fmt(kg,0)}</div><div class="l">kg/ha est.</div></div>`}
       ${uva?`<div class="box"><div class="v">${fmt(r.bayasProm)}</div><div class="l">bayas / racimo</div></div>`:''}
     </div>${uva?distBarUva(r):''}`;
-  h += '<div class="scroll-x" style="margin-top:12px;"><table><thead><tr><th>Hilera</th><th>Planta</th>' + (uva?'<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th><th>Bayas en 5 racimos</th>':'<th>Frutos</th>') + '<th>Ingresos (hora · valor)</th></tr></thead><tbody>' +
-    (l.muestras||[]).map(m=>`<tr><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td>` + (uva?`<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td><td class="txt" style="font-size:11.5px;">${glosaBayas(m)}</td>`:`<td><b>${m.frutos}</b></td>`) +
+  h += '<div class="scroll-x" style="margin-top:12px;"><table><thead><tr><th>Hilera</th><th>Planta</th><th>Ubicación</th>' + (uva?'<th>Racimos</th><th>Conf.</th><th>Semi.</th><th>Palu.</th><th>Pámp.</th><th>Bayas en 5 racimos</th>':'<th>Frutos</th>') + '<th>Ingresos (hora · valor)</th></tr></thead><tbody>' +
+    (l.muestras||[]).map(m=>`<tr><td>${esc(m.hilera)}</td><td>${esc(m.planta)}</td><td class="txt">${m.gps?`<a href="${urlComoLlegar(m.gps)}" target="_blank" rel="noopener">📍 ±${Math.round(m.gps.acc)} m</a>`:'—'}</td>` + (uva?`<td><b>${m.racimos}</b></td><td>${m.conformados}</td><td>${m.semiconformados}</td><td>${m.paludos}</td><td>${m.pampanos}</td><td class="txt" style="font-size:11.5px;">${glosaBayas(m)}</td>`:`<td><b>${m.frutos}</b></td>`) +
       `<td class="txt" style="font-size:11.5px;">${(m.entradas||[]).map(e=>`<b>${e.valor}</b>${uva?' '+etiquetaTipo(e.tipo).toLowerCase():''} <span style="color:var(--muted)">(${e.hora||''})</span>`).join(' + ')}</td></tr>`).join('') +
     '</tbody></table></div>';
   return h;

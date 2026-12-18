@@ -1,6 +1,6 @@
 // Service worker: guarda la app en caché para abrirla sin señal en el campo.
 // Los datos los maneja Firestore con su propia caché offline.
-const CACHE = 'conteo-frutos-v5';
+const CACHE = 'conteo-frutos-v6';
 const ARCHIVOS = ['./', './index.html', './comun.js', './estimacion.js', './estilos.css', './manifest.json', './logo-frutea.png', './icon-192.png', './icon-512.png', './icon-apple-touch.png'];
 
 self.addEventListener('install', e => {
