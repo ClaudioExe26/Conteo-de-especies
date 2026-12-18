@@ -49,7 +49,7 @@
   <button data-view="v-resumen" class="active">Resumen</button>
   <button data-view="v-labores">Labores</button>
   <button data-view="v-cuarteles">Cuarteles</button>
-  <button data-view="v-estimacion">Estimación pera</button>
+  <button data-view="v-estimacion">Estimaciones</button>
   <button data-view="v-gps">Mapa GPS (demo)</button>
 </nav>
 
@@ -125,9 +125,23 @@
 
   <!-- ESTIMACIÓN PERA -->
   <section id="v-estimacion" class="view">
-    <div class="card">
-      <h2>Estimación pera</h2>
-      <p class="sub">Tus mediciones de peso y presión. Con ellas se calcula la evolución, el inicio de cosecha, la curva de calibres proyectada y los kilos. Los trabajadores no ven esta sección.</p>
+    <!-- elección de especie -->
+    <div class="card" id="estElegir">
+      <h2>Estimaciones</h2>
+      <p class="sub">Elige la especie. Los trabajadores no ven esta sección.</p>
+      <div class="est-especies">
+        <button class="est-esp" data-est="pera"><span class="ico">🍐</span><b>Peras</b><small>Peso, presión, inicio de cosecha y kilos</small></button>
+        <button class="est-esp" data-est="kiwi"><span class="ico">🥝</span><b>Kiwis</b><small class="pronto">Próximamente</small></button>
+        <button class="est-esp" data-est="uva"><span class="ico">🍇</span><b>Uva de mesa</b><small class="pronto">Próximamente</small></button>
+        <button class="est-esp" data-est="ciruela"><span class="ico">🍑</span><b>Ciruelas</b><small class="pronto">Próximamente</small></button>
+      </div>
+    </div>
+
+    <!-- módulo pera -->
+    <div class="card" id="estPera" style="display:none;">
+      <button class="btn btn-secondary btn-sm" id="btnVolverEspecies" style="margin-bottom:12px;">← Volver a especies</button>
+      <h2>🍐 Estimación peras</h2>
+      <p class="sub">Tus mediciones de peso y presión. Con ellas se calcula la evolución, el inicio de cosecha, la curva de calibres proyectada y los kilos.</p>
       <div class="subnav">
         <button data-sub="mediciones" class="active">Mediciones</button>
         <button data-sub="analisis">Análisis y kilos</button>
@@ -246,7 +260,7 @@ function activarVista(view){
   if(view==='v-resumen') renderResumen();
   if(view==='v-labores') renderLabores();
   if(view==='v-cuarteles'){ limpiarFormCuartel(); renderCuarteles(); }
-  if(view==='v-estimacion') abrirEstimacion();
+  if(view==='v-estimacion') mostrarEspeciesEstimacion();
   if(view==='v-gps') abrirMapaDemo();
 }
 document.querySelectorAll('nav.tabs button').forEach(b=> b.addEventListener('click', ()=>activarVista(b.dataset.view)));
@@ -383,6 +397,14 @@ window.borrarCuartel = async id=>{
   await escrituraOffline(()=>db.collection(COL_CUARTELES).doc(id).delete());
   renderCuarteles();
 };
+
+/* ================== ESTIMACIONES: elección de especie ================== */
+function mostrarEspeciesEstimacion(){ $('estElegir').style.display=''; $('estPera').style.display='none'; }
+document.querySelectorAll('.est-esp').forEach(b=> b.addEventListener('click', ()=>{
+  if(b.dataset.est==='pera'){ $('estElegir').style.display='none'; $('estPera').style.display=''; window.scrollTo({top:0}); abrirEstimacion(); }
+  else alert(`La estimación de ${b.querySelector('b').textContent.toLowerCase()} la trabajamos más adelante.`);
+}));
+$('btnVolverEspecies').addEventListener('click', mostrarEspeciesEstimacion);
 
 /* ================== MAPA GPS (DEMOSTRACIÓN, datos de ejemplo) ================== */
 let mapaDemo = null;
