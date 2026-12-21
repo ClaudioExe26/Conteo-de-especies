@@ -55,6 +55,16 @@ function etiquetaSemana(clave){
   return `Semana ${n} (${f(lunes)} al ${f(dom)})`;
 }
 
+/* ---------------- variables que se miden ---------------- */
+// Estimación de pera = peso + diámetro. La firmeza va en el módulo de madurez (si una medición
+// antigua tiene firmeza, el dato queda guardado en el documento, pero no se muestra ni se usa aquí).
+const VARIABLES = [
+  {k:'peso', lbl:'Peso',     cols:[{k:'peso', lbl:'Peso (g)'}]},
+  {k:'diam', lbl:'Diámetro', cols:[{k:'diam', lbl:'Diámetro (mm)'}]}
+];
+const MEDIR_DEF = {peso:true, diam:true};
+function medirDe(){ return {...MEDIR_DEF}; }
+
 /* ---------------- cálculos ---------------- */
 function presionFruto(fr){ const c=[num(fr.c1),num(fr.c2)].filter(v=>v!==null); return c.length ? prom(c) : null; }
 function etiquetasCalibre(){ return ['Sobre', ...CFG.calibres.map(c=>c.cal), 'Pre']; }
@@ -76,12 +86,14 @@ function curvaCalibres(pesos){
 function statsMedicion(m){
   const frutos = m.frutos||[];
   const pesos = frutos.map(f=>num(f.peso)).filter(v=>v!==null);
+  const diams = frutos.map(f=>num(f.diam)).filter(v=>v!==null);
   const pres = frutos.map(presionFruto).filter(v=>v!==null);
   const brix = frutos.map(f=>num(f.brix)).filter(v=>v!==null);
   const colores = {}; frutos.forEach(f=>{ const c = (f.color||'').trim(); if(c) colores[c]=(colores[c]||0)+1; });
   const nP = pres.length;
   return {
     nPeso: pesos.length, pesoProm: prom(pesos), pesoMed: mediana(pesos), pesoMin: pesos.length?Math.min(...pesos):null, pesoMax: pesos.length?Math.max(...pesos):null, pesoDE: desv(pesos),
+    nDiam: diams.length, diamProm: prom(diams), diamMed: mediana(diams), diamMin: diams.length?Math.min(...diams):null, diamMax: diams.length?Math.max(...diams):null, diamDE: desv(diams),
     nPres: nP, presProm: prom(pres), presMed: mediana(pres), presMin: nP?Math.min(...pres):null,
     pAlta:   nP ? pres.filter(p=>p>CFG.presAlta).length/nP : null,
     pOptA:   nP ? pres.filter(p=>p>=CFG.presOptima && p<=CFG.presAlta).length/nP : null,
@@ -98,60 +110,46 @@ function remuestrear(sortedDesc, N){
   return Array.from({length:N},(_,i)=>{ const x = i*(sortedDesc.length-1)/(N-1); const a=Math.floor(x), b=Math.ceil(x); return sortedDesc[a]+(sortedDesc[b]-sortedDesc[a])*(x-a); });
 }
 // Análisis de una serie (un cuartel o un sector) con sus mediciones ordenadas por fecha
-function analizarSerie(meds){
+function analizarSerie(meds, fechaCosecha){
   const ms = [...meds].sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>({m, s: statsMedicion(m)}));
   ms.forEach((x,i)=>{
-    x.gan = null; x.perd = null;
+    x.gan = null; x.ganD = null;
     if(i>0){
       const prev = ms[i-1], d = diasEntre(prev.m.fecha, x.m.fecha);
       if(d>0){
         if(x.s.pesoProm!==null && prev.s.pesoProm!==null) x.gan = (x.s.pesoProm - prev.s.pesoProm)/d;
-        if(x.s.presProm!==null && prev.s.presProm!==null) x.perd = (prev.s.presProm - x.s.presProm)/d;
+        if(x.s.diamProm!==null && prev.s.diamProm!==null) x.ganD = (x.s.diamProm - prev.s.diamProm)/d;
       }
     }
   });
   // tasas: tendencia (regresión lineal) de TODAS las mediciones de la serie; cada fecha es una muestra
-  // distinta de frutos, así que un solo intervalo puede saltar mucho. Con una sola medición: valores por defecto.
+  // distinta de frutos, así que un solo intervalo puede saltar mucho. Con una sola medición: valor por defecto.
   const pendiente = pts => { if(pts.length<2) return null; const mx=prom(pts.map(p=>p[0])), my=prom(pts.map(p=>p[1]));
     const sxx = pts.reduce((s,p)=>s+(p[0]-mx)**2,0); return sxx ? pts.reduce((s,p)=>s+(p[0]-mx)*(p[1]-my),0)/sxx : null; };
   const f0 = ms.length ? ms[0].m.fecha : null;
   const pg = pendiente(ms.filter(x=>x.s.pesoProm!==null).map(x=>[diasEntre(f0,x.m.fecha), x.s.pesoProm]));
-  const pp = pendiente(ms.filter(x=>x.s.presProm!==null).map(x=>[diasEntre(f0,x.m.fecha), x.s.presProm]));
+  const pd = pendiente(ms.filter(x=>x.s.diamProm!==null).map(x=>[diasEntre(f0,x.m.fecha), x.s.diamProm]));
   const gan = pg!==null ? pg : CFG.ganDef;
-  const perd = (pp!==null && pp<0) ? -pp : CFG.perdDef;
   const ganFuente = pg!==null ? 'tendencia' : 'por defecto';
-  const perdFuente = (pp!==null && pp<0) ? 'tendencia' : 'por defecto';
-  // última medición con presión → inicio de cosecha
-  const ultPres = [...ms].reverse().find(x=>x.s.presProm!==null);
+  const ganD = pd;
   const ultPeso = [...ms].reverse().find(x=>x.s.nPeso>0);
-  let inicio = null, inicioNota = '';
-  if(ultPres && perd>0){
-    const p = ultPres.s.presProm;
-    if(p > CFG.umbralInicio){ inicio = sumarDias(ultPres.m.fecha, (p-CFG.umbralInicio)/perd); }
-    else {
-      // ya bajó del umbral: fecha en que lo cruzó, interpolando entre las dos mediciones que lo encierran
-      const cp = ms.filter(x=>x.s.presProm!==null);
-      const k = cp.findIndex(x=>x.s.presProm<=CFG.umbralInicio);
-      if(k>0){ const a = cp[k-1], b = cp[k], d = diasEntre(a.m.fecha, b.m.fecha);
-        inicio = sumarDias(a.m.fecha, d*(a.s.presProm-CFG.umbralInicio)/(a.s.presProm-b.s.presProm)); }
-      else inicio = cp[0].m.fecha;
-      inicioNota = 'la presión ya cruzó el umbral; la fecha es cuando lo cruzó según las mediciones';
-    }
-  }
-  const ventana = perd>0 ? (CFG.umbralInicio - CFG.umbralFin)/perd : null;
-  // peso proyectado: últimas 3 mediciones con peso, promedio posición por posición + ganancia × días hasta inicio
-  let proyectados = [], diasProy = null;
+  const ultDiam = [...ms].reverse().find(x=>x.s.nDiam>0);
+  // peso proyectado a la fecha de cosecha: últimas 3 mediciones con peso, promedio posición por posición
+  // (frutos ordenados de mayor a menor) + ganancia diaria × días que faltan. Sin fecha de cosecha: peso actual.
+  let proyectados = [], diasProy = 0;
   if(ultPeso){
     const ultimas = ms.filter(x=>x.s.nPeso>0).slice(-3);
     const N = ultPeso.s.nPeso;
     const matrices = ultimas.map(x=>remuestrear([...x.s.pesos].sort((a,b)=>b-a), N));
     const base = Array.from({length:N},(_,i)=>prom(matrices.map(mm=>mm[i])));
-    const fechaBase = ultPeso.m.fecha;
-    diasProy = inicio ? Math.max(0, diasEntre(fechaBase, inicio)) : 0;
+    diasProy = fechaCosecha ? Math.max(0, diasEntre(ultPeso.m.fecha, fechaCosecha)) : 0;
     proyectados = base.map(w=> w + gan*diasProy);
   }
-  return {ms, gan, perd, ganFuente, perdFuente, inicio, inicioNota, ventana, proyectados, diasProy,
-          pesoProy: prom(proyectados), curvaProy: curvaCalibres(proyectados)};
+  const diasProyD = (fechaCosecha && ultDiam) ? Math.max(0, diasEntre(ultDiam.m.fecha, fechaCosecha)) : 0;
+  const diamProy = ultDiam ? ultDiam.s.diamProm + (ganD||0)*diasProyD : null;
+  return {ms, gan, ganD, ganFuente, fechaCosecha: fechaCosecha||null, diasProy, proyectados,
+          pesoActual: ultPeso ? ultPeso.s.pesoProm : null, diamActual: ultDiam ? ultDiam.s.diamProm : null,
+          pesoProy: prom(proyectados), diamProy, curvaProy: curvaCalibres(proyectados)};
 }
 
 /* ---------------- datos ---------------- */
@@ -165,8 +163,18 @@ async function listMediciones(force){
 async function cargarConfig(){
   try{ const d = await db.collection(COL_CONFIG).doc('pera').get(); if(d.exists) CFG = {...JSON.parse(JSON.stringify(CFG_PERA_DEF)), ...d.data()}; }catch(e){}
 }
-async function getEstimacion(cuartelId){
-  try{ const d = await db.collection(COL_EST_PERA).doc(cuartelId).get(); return d.exists ? d.data() : null; }catch(e){ return null; }
+let cacheEst = null;
+async function listEstimaciones(force){
+  if(cacheEst && !force) return cacheEst;
+  try{ const s = await db.collection(COL_EST_PERA).get(); cacheEst = {}; s.docs.forEach(d=>cacheEst[d.id]=d.data()); }
+  catch(e){ console.error(e); cacheEst = cacheEst || {}; }
+  return cacheEst;
+}
+async function getEstimacion(cuartelId){ return (await listEstimaciones())[cuartelId] || null; }
+async function fechaCosechaDe(cuartelId){ return (await getEstimacion(cuartelId))?.fechaCosecha || null; }
+async function guardarEstimacion(cuartelId, datos){
+  const ok = await escrituraOffline(()=>db.collection(COL_EST_PERA).doc(cuartelId).set({cuartelId, ...datos, actualizadoEn:new Date().toISOString()},{merge:true}));
+  cacheEst = null; return ok;
 }
 async function cuartelesPera(){ return (await listCuarteles(true)).filter(c=>c.especie==='pera').sort((a,b)=>((a.productor||'')+a.nombre).localeCompare((b.productor||'')+b.nombre)); }
 const nombreCuartel = c => c ? `${c.productor||'s/n'} · ${c.nombre}` : '—';
@@ -251,16 +259,21 @@ async function dibujarListaMed(){
   $('btnNuevaMed').style.display='';
   const ms = (await listMediciones(true)).filter(m=>m.cuartelId===cid).sort((a,b)=>b.fecha.localeCompare(a.fecha) || (a.sector||'').localeCompare(b.sector||''));
   if(!ms.length){ $('medLista').innerHTML = '<div class="empty">Este cuartel aún no tiene mediciones.</div>'; return; }
-  $('medLista').innerHTML = '<table><thead><tr><th>Fecha</th><th>Sector</th><th>Con peso</th><th>Con presión</th><th>Peso prom.</th><th>Presión prom.</th><th></th></tr></thead><tbody>' +
-    ms.map(m=>{ const s = statsMedicion(m); return `<tr><td class="txt">${fCorta(m.fecha)}</td><td class="txt">${esc(m.sector||'—')}</td><td>${s.nPeso}</td><td>${s.nPres}</td><td>${fmt(s.pesoProm)} g</td><td>${fmt(s.presProm,2)} Lb</td>
+  $('medLista').innerHTML = '<table><thead><tr><th>Fecha</th><th>Sector</th><th>Con peso</th><th>Con diámetro</th><th>Peso prom.</th><th>Diámetro prom.</th><th></th></tr></thead><tbody>' +
+    ms.map(m=>{ const s = statsMedicion(m); return `<tr><td class="txt">${fCorta(m.fecha)}</td><td class="txt">${esc(m.sector||'—')}</td><td>${s.nPeso}</td><td>${s.nDiam}</td>
+      <td>${s.nPeso?fmt(s.pesoProm)+' g':'—'}</td><td>${s.nDiam?fmt(s.diamProm)+' mm':'—'}</td>
       <td style="white-space:nowrap;"><button class="icon-edit" onclick="abrirMedicion('${m.id}')">abrir</button><button class="icon-del" onclick="borrarMedicion('${m.id}')">borrar</button></td></tr>`; }).join('') + '</tbody></table>';
+}
+async function medirInicial(cuartelId){
+  const previas = (await listMediciones()).filter(m=>m.cuartelId===cuartelId).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  return previas.length ? medirDe(previas[0]) : {...MEDIR_DEF};
 }
 async function nuevaMedicion(){
   const c = await getCuartel($('medCuartel').value); if(!c) return;
   medActual = {
     id: nuevoId('mp'), especie:'pera', cuartelId:c.id, productor:c.productor||'', cuartelNombre:c.nombre, variedad:c.variedad,
     sector: sectoresDe(c)[0] || '', fecha: fechaLocalHoy(), temporada: temporadaDesdeFecha(fechaLocalHoy()),
-    usaBrix: !!CFG.brixDef, usaColor: !!CFG.colorDef,
+    medir: {...MEDIR_DEF},
     frutos: Array.from({length: CFG.frutosSugeridos||30}, ()=>({})),
     creadoPor: correoActual, creadoEn: new Date().toISOString()
   };
@@ -269,6 +282,7 @@ async function nuevaMedicion(){
 window.abrirMedicion = async id=>{
   const m = (await listMediciones()).find(x=>x.id===id); if(!m) return;
   medActual = JSON.parse(JSON.stringify(m));
+  medActual.medir = {...MEDIR_DEF};
   const sug = CFG.frutosSugeridos||30;
   while(medActual.frutos.length < sug) medActual.frutos.push({});
   await pintarEditor(await getCuartel(m.cuartelId), false);
@@ -290,19 +304,29 @@ async function pintarEditor(c, nueva){
   $('medSectorBox').style.display = secs.length ? '' : 'none';
   $('medSector').innerHTML = secs.map(s=>`<option>${esc(s)}</option>`).join('') + '<option value="">Todo el cuartel</option>';
   $('medSector').value = medActual.sector||'';
-  $('medUsaBrix').checked = !!medActual.usaBrix;
-  $('medUsaColor').checked = !!medActual.usaColor;
+  pintarCasillasMedir();
   pintarTablaMed();
   $('medEditor').scrollIntoView({behavior:'smooth', block:'start'});
-  if(nueva) setTimeout(()=>{ const i = document.querySelector('#medTabla input[data-col="peso"]'); if(i) i.focus(); }, 300);
+  if(nueva) setTimeout(()=>{ const i = document.querySelector('#medTabla input'); if(i) i.focus(); }, 300);
 }
-const COLS_BASE = [{k:'peso', lbl:'Peso (g)'}, {k:'c1', lbl:'Cara 1 (Lb)'}, {k:'c2', lbl:'Cara 2 (Lb)'}];
-function columnasMed(){ return [...COLS_BASE, ...(medActual.usaBrix?[{k:'brix', lbl:'°Brix'}]:[]), ...(medActual.usaColor?[{k:'color', lbl:'Color fondo', texto:true}]:[])]; }
+function columnasMed(){ return VARIABLES.filter(v=>medActual.medir[v.k]).flatMap(v=>v.cols); }
+function pintarCasillasMedir(){ /* pera: siempre peso + diámetro */ }
+function cambiarVariable(cb){
+  const v = VARIABLES.find(x=>x.k===cb.dataset.var);
+  if(!cb.checked){
+    if(Object.values(medActual.medir).filter(Boolean).length===1){ cb.checked = true; alert('Debe quedar al menos una variable para medir.'); return; }
+    const conDatos = medActual.frutos.filter(f=>v.cols.some(c=>f[c.k]!==undefined && f[c.k]!==null && f[c.k]!=='')).length;
+    if(conDatos && !confirm(`Hay ${conDatos} fruto(s) con datos de ${v.lbl.toLowerCase()}. Si quitas esta variable, esos datos se borran. ¿Seguir?`)){ cb.checked = true; return; }
+    medActual.frutos.forEach(f=> v.cols.forEach(c=> delete f[c.k]));
+  }
+  medActual.medir[v.k] = cb.checked;
+  pintarTablaMed(); programarGuardado();
+}
 function pintarTablaMed(){
-  const cols = columnasMed();
-  $('medTabla').innerHTML = '<table class="tabla-med"><thead><tr><th>N°</th>' + cols.map(c=>`<th>${c.lbl}</th>`).join('') + '<th>Presión</th></tr></thead><tbody>' +
-    medActual.frutos.map((f,i)=>`<tr><td>${i+1}</td>` + cols.map(c=>`<td><input data-row="${i}" data-col="${c.k}" ${c.texto?'type="text"':'type="number" step="any" inputmode="decimal"'} value="${f[c.k]??''}"></td>`).join('') +
-      `<td class="pres-calc" id="pc-${i}">${presionFruto(f)===null?'':fmt(presionFruto(f),2)}</td></tr>`).join('') + '</tbody></table>';
+  const cols = columnasMed(), firm = !!medActual.medir.firmeza;
+  $('medTabla').innerHTML = '<table class="tabla-med"><thead><tr><th>N°</th>' + cols.map(c=>`<th>${c.lbl}</th>`).join('') + (firm?'<th>Firmeza prom.</th>':'') + '</tr></thead><tbody>' +
+    medActual.frutos.map((f,i)=>`<tr><td>${i+1}</td>` + cols.map(c=>`<td><input data-row="${i}" data-col="${c.k}" ${c.texto?'type="text"':'type="number" step="any" inputmode="decimal"'} value="${esc(f[c.k]??'')}"></td>`).join('') +
+      (firm?`<td class="pres-calc" id="pc-${i}">${presionFruto(f)===null?'':fmt(presionFruto(f),2)}</td>`:'') + '</tr>').join('') + '</tbody></table>';
   document.querySelectorAll('#medTabla input').forEach(inp=>{
     inp.addEventListener('input', onCeldaMed);
     inp.addEventListener('keydown', onTeclaMed);
@@ -314,7 +338,7 @@ function onCeldaMed(e){
   const i = +e.target.dataset.row, k = e.target.dataset.col;
   const col = columnasMed().find(c=>c.k===k);
   medActual.frutos[i][k] = col.texto ? e.target.value : (e.target.value===''? null : Number(e.target.value));
-  if(k==='c1'||k==='c2'){ const p = presionFruto(medActual.frutos[i]); $('pc-'+i).textContent = p===null?'':fmt(p,2); }
+  if((k==='c1'||k==='c2') && $('pc-'+i)){ const p = presionFruto(medActual.frutos[i]); $('pc-'+i).textContent = p===null?'':fmt(p,2); }
   pintarResumenMed();
   programarGuardado();
 }
@@ -331,18 +355,21 @@ function onTeclaMed(e){
 }
 function agregarFilas(n){ for(let i=0;i<n;i++) medActual.frutos.push({}); pintarTablaMed(); }
 function pintarResumenMed(){
-  const s = statsMedicion(medActual), sug = CFG.frutosSugeridos||30;
-  $('medContador').innerHTML = `<b>${s.nPeso}</b> con peso · <b>${s.nPres}</b> con presión <span style="color:var(--muted)">(sugerido: mínimo ${sug} frutos)</span>` +
-    (s.nPeso && s.nPeso < sug ? ` <span class="pend">faltan ${sug-s.nPeso} pesos para el mínimo</span>` : '');
-  $('medResumen').innerHTML = `
-    <div class="box"><div class="v">${fmt(s.pesoProm)}</div><div class="l">peso prom. (g)</div></div>
-    <div class="box"><div class="v">${fmt(s.pesoMed)}</div><div class="l">mediana (g)</div></div>
-    <div class="box"><div class="v">${s.pesoMin===null?'—':fmt(s.pesoMin,0)+'–'+fmt(s.pesoMax,0)}</div><div class="l">mín – máx (g)</div></div>
-    <div class="box"><div class="v">${fmt(s.presProm,2)}</div><div class="l">presión prom. (Lb)</div></div>
-    <div class="box"><div class="v">${pctTxt(s.pAlta)}</div><div class="l">alta &gt;${CFG.presAlta}</div></div>
-    <div class="box"><div class="v">${pctTxt(s.pOptA===null?null:s.pOptA+s.pOptB)}</div><div class="l">óptima ${CFG.presBaja}–${CFG.presAlta}</div></div>
-    ${medActual.usaBrix?`<div class="box"><div class="v">${fmt(s.brixProm)}</div><div class="l">°Brix prom.</div></div>`:''}`;
-  $('medCurva').innerHTML = s.nPeso ? barrasCurva(s.curva) : '';
+  const s = statsMedicion(medActual), sug = CFG.frutosSugeridos||30, md = medActual.medir;
+  const partes = [];
+  if(md.peso) partes.push(`<b>${s.nPeso}</b> con peso`);
+  if(md.diam) partes.push(`<b>${s.nDiam}</b> con diámetro`);
+  if(md.firmeza) partes.push(`<b>${s.nPres}</b> con firmeza`);
+  const nPrincipal = md.peso ? s.nPeso : (md.diam ? s.nDiam : s.nPres);
+  $('medContador').innerHTML = partes.join(' · ') + ` <span style="color:var(--muted)">(sugerido: mínimo ${sug} frutos)</span>` +
+    (nPrincipal && nPrincipal < sug ? ` <span class="pend">faltan ${sug-nPrincipal} para el mínimo</span>` : '');
+  const box = (v,l)=>`<div class="box"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  $('medResumen').innerHTML =
+    (md.peso ? box(fmt(s.pesoProm),'peso prom. (g)') + box(fmt(s.pesoMed),'mediana peso (g)') + box(s.pesoMin===null?'—':fmt(s.pesoMin,0)+'–'+fmt(s.pesoMax,0),'mín – máx (g)') : '') +
+    (md.diam ? box(fmt(s.diamProm),'diámetro prom. (mm)') + box(fmt(s.diamMed),'mediana diám. (mm)') + box(s.diamMin===null?'—':fmt(s.diamMin,0)+'–'+fmt(s.diamMax,0),'mín – máx (mm)') : '') +
+    (md.firmeza ? box(fmt(s.presProm,2),'firmeza prom. (Lb)') + box(pctTxt(s.pAlta),`alta &gt;${CFG.presAlta}`) + box(pctTxt(s.pOptA===null?null:s.pOptA+s.pOptB),`óptima ${CFG.presBaja}–${CFG.presAlta}`) : '') +
+    (md.brix ? box(fmt(s.brixProm),'°Brix prom.') : '');
+  $('medCurva').innerHTML = (md.peso && s.nPeso) ? barrasCurva(s.curva) : '';
 }
 function barrasCurva(curva){
   const ks = etiquetasCalibre().filter(k=>curva.cnt[k]>0 || CFG.calibres.some(c=>c.cal===k));
@@ -372,15 +399,14 @@ function initEditorMed(){
   $('btnCerrarMed').addEventListener('click', async ()=>{ clearTimeout(guardarTimer); await guardarMedicion(); cerrarEditor(); });
   $('medFecha').addEventListener('change', ()=>{ if(!$('medFecha').value) return; medActual.fecha = $('medFecha').value; programarGuardado(); });
   $('medSector').addEventListener('change', ()=>{ medActual.sector = $('medSector').value; programarGuardado(); });
-  $('medUsaBrix').addEventListener('change', ()=>{ medActual.usaBrix = $('medUsaBrix').checked; pintarTablaMed(); programarGuardado(); });
-  $('medUsaColor').addEventListener('change', ()=>{ medActual.usaColor = $('medUsaColor').checked; pintarTablaMed(); programarGuardado(); });
 }
 
 /* ---------- ANÁLISIS POR CUARTEL ---------- */
 async function seriesDeCuartel(c, meds){
   const ms = meds.filter(m=>m.cuartelId===c.id);
   const sectores = [...new Set(ms.map(m=>m.sector||''))].sort();
-  return sectores.map(sec=>({sector: sec, an: analizarSerie(ms.filter(m=>(m.sector||'')===sec))}));
+  const fc = await fechaCosechaDe(c.id);
+  return sectores.map(sec=>({sector: sec, an: analizarSerie(ms.filter(m=>(m.sector||'')===sec), fc)}));
 }
 async function renderAnalisis(){
   const cs = await pintarSelectorCuartel('anCuartel', true);
@@ -394,55 +420,58 @@ async function renderAnalisis(){
 }
 function tablaEvolucion(an){
   const fs = an.ms;
-  const fila = (lbl, fn, cls) => `<tr><td class="txt"${cls?` style="${cls}"`:''}>${lbl}</td>` + fs.map(x=>`<td>${fn(x)}</td>`).join('') + '</tr>';
+  const fila = (lbl, fn) => `<tr><td class="txt">${lbl}</td>` + fs.map(x=>`<td>${fn(x)}</td>`).join('') + '</tr>';
   return '<div class="scroll-x"><table><thead><tr><th></th>' + fs.map(x=>`<th>${fMini(x.m.fecha)}</th>`).join('') + '</tr></thead><tbody>' +
     fila('Frutos con peso', x=>x.s.nPeso) +
     fila('Peso promedio (g)', x=>`<b>${fmt(x.s.pesoProm)}</b>`) +
-    fila('Mediana (g)', x=>fmt(x.s.pesoMed)) +
-    fila('Mínimo (g)', x=>fmt(x.s.pesoMin,0)) +
-    fila('Ganancia (g/día)', x=>x.gan===null?'—':fmt(x.gan,2)) +
-    fila('Frutos con presión', x=>x.s.nPres) +
-    fila('Presión promedio (Lb)', x=>`<b>${fmt(x.s.presProm,2)}</b>`) +
-    fila('Pérdida (Lb/día)', x=>x.perd===null?'—':fmt(x.perd,2)) +
-    fila(`Alta (&gt;${CFG.presAlta} Lb)`, x=>pctTxt(x.s.pAlta)) +
-    fila(`Óptima (${CFG.presOptima}–${CFG.presAlta} Lb)`, x=>pctTxt(x.s.pOptA)) +
-    fila(`Óptima (${CFG.presBaja}–${CFG.presOptima} Lb)`, x=>pctTxt(x.s.pOptB)) +
-    fila(`Baja (≤${CFG.presBaja} Lb)`, x=>pctTxt(x.s.pBaja)) +
-    (fs.some(x=>x.s.nBrix)? fila('°Brix promedio', x=>fmt(x.s.brixProm)) : '') +
+    fila('Mediana peso (g)', x=>fmt(x.s.pesoMed)) +
+    fila('Mín – máx (g)', x=>x.s.nPeso?fmt(x.s.pesoMin,0)+'–'+fmt(x.s.pesoMax,0):'—') +
+    fila('Ganancia peso (g/día)', x=>x.gan===null?'—':fmt(x.gan,2)) +
+    fila('Frutos con diámetro', x=>x.s.nDiam) +
+    fila('Diámetro promedio (mm)', x=>x.s.nDiam?`<b>${fmt(x.s.diamProm)}</b>`:'—') +
+    fila('Mediana diámetro (mm)', x=>fmt(x.s.diamMed)) +
+    fila('Mín – máx (mm)', x=>x.s.nDiam?fmt(x.s.diamMin,0)+'–'+fmt(x.s.diamMax,0):'—') +
+    fila('Ganancia diámetro (mm/día)', x=>x.ganD===null?'—':fmt(x.ganD,2)) +
     '</tbody></table></div>';
 }
 function tablaCurvas(an){
   const ks = etiquetasCalibre();
-  return '<div class="scroll-x"><table><thead><tr><th>Calibre</th>' + an.ms.map(x=>`<th>${fMini(x.m.fecha)}</th>`).join('') + '<th style="background:#FDEEF5;color:var(--cherry)">Proyectado</th></tr></thead><tbody>' +
+  return '<div class="scroll-x"><table><thead><tr><th>Calibre</th>' + an.ms.map(x=>`<th>${fMini(x.m.fecha)}</th>`).join('') + `<th style="background:#FDEEF5;color:var(--cherry)">${an.fechaCosecha?'A cosecha':'Actual'}</th></tr></thead><tbody>` +
     ks.map(k=>`<tr><td class="txt"><b>${k}</b></td>` + an.ms.map(x=>`<td>${x.s.nPeso?pctTxt(x.s.curva.pct[k]):'—'}</td>`).join('') + `<td style="background:#FDEEF5"><b>${an.proyectados.length?pctTxt(an.curvaProy.pct[k]):'—'}</b></td></tr>`).join('') +
     '</tbody></table></div>';
 }
 function cajaProyeccion(an){
+  const box = (v,l,big)=>`<div class="box${big?' big':''}"><div class="v"${big?' style="font-size:24px;"':''}>${v}</div><div class="l">${l}</div></div>`;
   return `<div class="summary-strip">
-    <div class="box big"><div class="v" style="font-size:24px;">${an.inicio?fCorta(an.inicio):'—'}</div><div class="l">inicio de cosecha (${CFG.umbralInicio} Lb)</div></div>
-    <div class="box"><div class="v">${an.ventana===null?'—':fmt(an.ventana,0)}</div><div class="l">días de ventana (hasta ${CFG.umbralFin} Lb)</div></div>
-    <div class="box"><div class="v">${fmt(an.perd,2)}</div><div class="l">pérdida Lb/día (${an.perdFuente})</div></div>
-    <div class="box"><div class="v">${fmt(an.gan,2)}</div><div class="l">ganancia g/día (${an.ganFuente})</div></div>
-    <div class="box"><div class="v">${fmt(an.pesoProy)}</div><div class="l">peso proyectado (g)</div></div>
-  </div>${an.inicioNota?`<p class="sub">Nota: ${an.inicioNota}.</p>`:''}`;
+    ${box(fmt(an.pesoActual), 'peso actual (g)')}
+    ${box(fmt(an.gan,2), `ganancia g/día (${an.ganFuente})`)}
+    ${box(fmt(an.diamActual), 'diámetro actual (mm)')}
+    ${box(an.ganD===null?'—':fmt(an.ganD,2), 'ganancia mm/día')}
+    ${an.fechaCosecha ? box(fmt(an.pesoProy), `peso a cosecha (g) · ${fmt(an.diasProy,0)} días`, true) + box(fmt(an.diamProy), 'diámetro a cosecha (mm)') : ''}
+  </div>`;
 }
 async function dibujarAnalisis(){
   const c = await getCuartel($('anCuartel').value);
   if(!c){ $('anContenido').innerHTML = '<div class="empty">Elige un productor o cuartel.</div>'; return; }
   const meds = await listMediciones();
   const series = await seriesDeCuartel(c, meds);
-  if(!series.length){ $('anContenido').innerHTML = '<div class="empty">Este cuartel aún no tiene mediciones.</div>'; return; }
-  let h = '';
+  const fc = await fechaCosechaDe(c.id);
+  let h = `<div class="card" style="padding:14px 16px;background:#FFF8EC;border-color:var(--gold);">
+    <div class="filter-row" style="margin:0;align-items:center;">
+      <div class="field" style="margin:0;"><label>Fecha de cosecha del cuartel</label><input type="date" id="anFechaCosecha" value="${fc||''}"></div>
+      <p class="sub" style="margin:0;flex:1;min-width:220px;">${fc ? `El peso y la curva de calibres se proyectan al <b>${fCorta(fc)}</b>. Cámbiala cuando tengas una fecha más precisa (por ejemplo, desde madurez).` : 'Ingresa la fecha estimada de cosecha para proyectar el peso y la curva de calibres. Mientras no la pongas, se usa el peso actual.'}</p>
+    </div></div>`;
+  if(!series.length){ $('anContenido').innerHTML = h + '<div class="empty">Este cuartel aún no tiene mediciones.</div>'; conectarFechaCosecha(c); return; }
   series.forEach(s=>{
     h += `<div class="card" style="padding:16px;"><h2 style="font-size:17px;">${esc(nombreSerie(c, s.sector))}</h2>
-      <p class="sub">${s.an.ms.length} medición(es) · última: ${fCorta(s.an.ms[s.an.ms.length-1].m.fecha)} · ganancia y pérdida = tendencia de todas las mediciones (la fila por fecha muestra cada intervalo)</p>
+      <p class="sub">${s.an.ms.length} medición(es) · última: ${fCorta(s.an.ms[s.an.ms.length-1].m.fecha)} · la ganancia es la tendencia de todas las mediciones (la tabla muestra cada intervalo)</p>
       ${cajaProyeccion(s.an)}
       <h3 class="h3sec">Evolución</h3>${tablaEvolucion(s.an)}
-      <h3 class="h3sec">Curva de calibres (% de frutos)</h3>${barrasCurva(s.an.curvaProy)}<p class="sub" style="text-align:center;margin-top:2px;">Curva proyectada al inicio de cosecha</p>${tablaCurvas(s.an)}</div>`;
+      <h3 class="h3sec">Curva de calibres (% de frutos)</h3>${barrasCurva(s.an.curvaProy)}<p class="sub" style="text-align:center;margin-top:2px;">${s.an.fechaCosecha?'Curva proyectada al '+fCorta(s.an.fechaCosecha):'Curva con el peso actual (sin fecha de cosecha)'}</p>${tablaCurvas(s.an)}</div>`;
   });
   const e = await estimarKg(c, series);
   h += `<div class="card" style="padding:16px;border:2px solid var(--cherry);"><h2 style="font-size:17px;">Estimación de kilos · ${esc(nombreCuartel(c))}</h2>
-    <p class="sub">${series.length>1?'Junta los sectores del cuartel. ':''}Peso proyectado ${fmt(e.pesoProy)} g · ${e.ha||'?'} ha · ${e.dens||'?'} pl/ha</p>
+    <p class="sub">${series.length>1?'Junta los sectores del cuartel. ':''}Peso ${fc?'a cosecha':'actual'} ${fmt(e.pesoProy)} g · ${e.ha||'?'} ha · ${e.dens||'?'} pl/ha</p>
     <div class="filter-row">
       <label style="text-transform:none;font-size:13px;"><input type="radio" name="fuenteKg" value="conteo" ${e.fuente==='conteo'?'checked':''} style="width:auto;"> Desde el conteo de frutos de la app ${e.conteo?`(${fmt(e.conteo.fpp)} frutos/planta, ${e.conteo.n} plantas, ${fCorta(e.conteo.labor.fecha)})`:'(sin conteos)'}</label>
       <label style="text-transform:none;font-size:13px;"><input type="radio" name="fuenteKg" value="bins" ${e.fuente==='bins'?'checked':''} style="width:auto;"> Bins estimados a mano</label>
@@ -458,15 +487,13 @@ async function dibujarAnalisis(){
       etiquetasCalibre().map(k=>`<tr><td class="txt"><b>${k}</b></td><td>${pctTxt(e.curva.pct[k])}</td><td>${fmt(e.kgCal[k],0)}</td></tr>`).join('') + '</tbody></table></div>'}
   </div>`;
   $('anContenido').innerHTML = h;
-  document.querySelectorAll('input[name=fuenteKg]').forEach(r=>r.addEventListener('change', async ()=>{
-    await escrituraOffline(()=>db.collection(COL_EST_PERA).doc(c.id).set({cuartelId:c.id, fuente:r.value, actualizadoEn:new Date().toISOString()},{merge:true}));
-    dibujarAnalisis();
-  }));
+  conectarFechaCosecha(c);
+  document.querySelectorAll('input[name=fuenteKg]').forEach(r=>r.addEventListener('change', async ()=>{ await guardarEstimacion(c.id, {fuente:r.value}); dibujarAnalisis(); }));
   const bm = $('binsManual');
-  if(bm) bm.addEventListener('change', async ()=>{
-    await escrituraOffline(()=>db.collection(COL_EST_PERA).doc(c.id).set({cuartelId:c.id, binsManual: num(bm.value), actualizadoEn:new Date().toISOString()},{merge:true}));
-    dibujarAnalisis();
-  });
+  if(bm) bm.addEventListener('change', async ()=>{ await guardarEstimacion(c.id, {binsManual: num(bm.value)}); dibujarAnalisis(); });
+}
+function conectarFechaCosecha(c){
+  $('anFechaCosecha').addEventListener('change', async e=>{ await guardarEstimacion(c.id, {fechaCosecha: e.target.value || null}); dibujarAnalisis(); });
 }
 
 /* ---------- COMPARATIVO ---------- */
@@ -490,7 +517,7 @@ async function seriesComparables(meds, modo, valor){
       const candidatas = deSerie.filter(m=> modo==='fecha' ? m.fecha===valor : claveSemana(m.fecha)===valor).sort((a,b)=>a.fecha.localeCompare(b.fecha));
       if(!candidatas.length) continue;
       const elegida = candidatas[candidatas.length-1];
-      const an = analizarSerie(deSerie.filter(m=>m.fecha<=elegida.fecha));
+      const an = analizarSerie(deSerie.filter(m=>m.fecha<=elegida.fecha), await fechaCosechaDe(c.id));
       out.push({c, sector:sec, x: an.ms[an.ms.length-1], an});
     }
   }
@@ -506,15 +533,14 @@ async function dibujarComparativo(){
     fila('Fecha medición', f=>fCorta(f.x.m.fecha)) +
     fila('Frutos con peso', f=>f.x.s.nPeso) +
     fila('Peso promedio (g)', f=>`<b>${fmt(f.x.s.pesoProm)}</b>`) +
-    fila('Mediana (g)', f=>fmt(f.x.s.pesoMed)) +
-    fila('Ganancia (g/día)', f=>f.x.gan===null?'—':fmt(f.x.gan,2)) +
-    fila('Presión promedio (Lb)', f=>`<b>${fmt(f.x.s.presProm,2)}</b>`) +
-    fila('Pérdida (Lb/día)', f=>f.x.perd===null?'—':fmt(f.x.perd,2)) +
-    fila(`Alta (&gt;${CFG.presAlta} Lb)`, f=>pctTxt(f.x.s.pAlta)) +
-    fila(`Óptima (${CFG.presBaja}–${CFG.presAlta} Lb)`, f=>pctTxt(f.x.s.pOptA===null?null:f.x.s.pOptA+f.x.s.pOptB)) +
-    fila(`Baja (≤${CFG.presBaja} Lb)`, f=>pctTxt(f.x.s.pBaja)) +
-    fila('Inicio cosecha proyectado', f=>`<b>${f.an.inicio?fCorta(f.an.inicio):'—'}</b>`) +
-    fila('Peso proyectado (g)', f=>fmt(f.an.pesoProy)) +
+    fila('Mediana peso (g)', f=>fmt(f.x.s.pesoMed)) +
+    fila('Ganancia peso (g/día)', f=>f.x.gan===null?'—':fmt(f.x.gan,2)) +
+    fila('Frutos con diámetro', f=>f.x.s.nDiam) +
+    fila('Diámetro promedio (mm)', f=>f.x.s.nDiam?`<b>${fmt(f.x.s.diamProm)}</b>`:'—') +
+    fila('Mediana diámetro (mm)', f=>fmt(f.x.s.diamMed)) +
+    fila('Ganancia diámetro (mm/día)', f=>f.x.ganD===null?'—':fmt(f.x.ganD,2)) +
+    fila('Fecha de cosecha', f=>f.an.fechaCosecha?fCorta(f.an.fechaCosecha):'—') +
+    fila('Peso a cosecha (g)', f=>f.an.fechaCosecha?`<b>${fmt(f.an.pesoProy)}</b>`:'—') +
     etiquetasCalibre().map(k=>fila(`Calibre ${k}`, f=>f.x.s.nPeso?pctTxt(f.x.s.curva.pct[k]):'—')).join('') +
     '</tbody></table>';
 }
@@ -540,13 +566,14 @@ async function exportarMedicionesPera(){
   const sel = filtroExport(todas);
   if(!sel.length){ alert('No hay mediciones con esos filtros.'); return; }
   const cs = await cuartelesPera();
+  const ests = await listEstimaciones(true);
   const ks = etiquetasCalibre();
   // series con la historia COMPLETA hasta la última fecha filtrada (así la ganancia y la proyección son correctas)
   const claves = [...new Set(sel.map(m=>m.cuartelId+'|'+(m.sector||'')))];
   const series = claves.map(k=>{
     const [cid, sec] = k.split('|'); const c = cs.find(x=>x.id===cid);
     const hasta = sel.filter(m=>m.cuartelId===cid && (m.sector||'')===sec).map(m=>m.fecha).sort().pop();
-    const an = analizarSerie(todas.filter(m=>m.cuartelId===cid && (m.sector||'')===sec && m.fecha<=hasta));
+    const an = analizarSerie(todas.filter(m=>m.cuartelId===cid && (m.sector||'')===sec && m.fecha<=hasta), ests[cid]?.fechaCosecha || null);
     const fechasSel = new Set(sel.filter(m=>m.cuartelId===cid && (m.sector||'')===sec).map(m=>m.id));
     return {c, cid, sec, an, xs: an.ms.filter(x=>fechasSel.has(x.m.id))};
   }).sort((a,b)=>nombreSerie(a.c,a.sec).localeCompare(nombreSerie(b.c,b.sec)));
@@ -582,10 +609,10 @@ async function exportarMedicionesPera(){
   const filasRes = [];
   series.forEach(s=> s.xs.forEach(x=> filasRes.push([fechaX(x.m.fecha), etiquetaSemana(claveSemana(x.m.fecha)), s.c?.productor||'', s.c?.nombre||'', s.sec||'',
     x.s.nPeso, r1(x.s.pesoProm), r1(x.s.pesoMed), x.s.pesoMin, x.s.pesoMax, r1(x.s.pesoDE), r2(x.gan),
-    x.s.nPres, r2(x.s.presProm), r2(x.perd), x.s.pAlta, x.s.pOptA, x.s.pOptB, x.s.pBaja, r1(x.s.brixProm)])));
+    x.s.nDiam, r1(x.s.diamProm), r1(x.s.diamMed), x.s.diamMin, x.s.diamMax, r1(x.s.diamDE), r2(x.ganD)])));
   filasRes.sort((a,b)=>a[0]-b[0] || String(a[2]).localeCompare(String(b[2])));
-  tabla(ws, 5, ['Fecha','Semana','Productor','Cuartel','Sector','Frutos con peso','Peso prom. (g)','Mediana (g)','Mín (g)','Máx (g)','Desv. est. (g)','Ganancia (g/día)','Frutos con presión','Presión prom. (Lb)','Pérdida (Lb/día)',`Alta >${CFG.presAlta}`,`Óptima ${CFG.presOptima}-${CFG.presAlta}`,`Óptima ${CFG.presBaja}-${CFG.presOptima}`,`Baja ≤${CFG.presBaja}`,'°Brix prom.'],
-    filasRes, {1:'dd-mm-yyyy',16:'0%',17:'0%',18:'0%',19:'0%'});
+  tabla(ws, 5, ['Fecha','Semana','Productor','Cuartel','Sector','Frutos con peso','Peso prom. (g)','Mediana (g)','Mín (g)','Máx (g)','Desv. est. (g)','Ganancia (g/día)','Frutos con diámetro','Diámetro prom. (mm)','Mediana diám. (mm)','Mín diám. (mm)','Máx diám. (mm)','Desv. est. diám. (mm)','Ganancia diám. (mm/día)'],
+    filasRes, {1:'dd-mm-yyyy'});
   ws.views=[{state:'frozen', ySplit:5, xSplit:3}];
 
   // 2. Evolución por productor (fechas en columnas, como la planilla)
@@ -593,14 +620,13 @@ async function exportarMedicionesPera(){
   let fila = 4;
   const metricas = [
     ['Frutos con peso', x=>x.s.nPeso], ['Peso promedio (g)', x=>r1(x.s.pesoProm)], ['Mediana (g)', x=>r1(x.s.pesoMed)], ['Mínimo (g)', x=>x.s.pesoMin],
-    ['Ganancia (g/día)', x=>r2(x.gan)], ['Frutos con presión', x=>x.s.nPres], ['Presión promedio (Lb)', x=>r2(x.s.presProm)], ['Pérdida (Lb/día)', x=>r2(x.perd)],
-    [`Alta >${CFG.presAlta} Lb`, x=>x.s.pAlta, '0%'], [`Óptima ${CFG.presOptima}-${CFG.presAlta} Lb`, x=>x.s.pOptA, '0%'], [`Óptima ${CFG.presBaja}-${CFG.presOptima} Lb`, x=>x.s.pOptB, '0%'], [`Baja ≤${CFG.presBaja} Lb`, x=>x.s.pBaja, '0%'],
-    ['°Brix promedio', x=>r1(x.s.brixProm)],
+    ['Ganancia (g/día)', x=>r2(x.gan)],
+    ['Frutos con diámetro', x=>x.s.nDiam], ['Diámetro promedio (mm)', x=>r1(x.s.diamProm)], ['Mediana diámetro (mm)', x=>r1(x.s.diamMed)], ['Ganancia diámetro (mm/día)', x=>r2(x.ganD)],
     ...ks.map(k=>[`Calibre ${k}`, x=>x.s.nPeso?x.s.curva.pct[k]:null, '0%'])
   ];
   series.forEach(s=>{
     ws.getCell(fila,1).value = nombreSerie(s.c, s.sec); ws.getCell(fila,1).font = {bold:true, size:12, color:{argb:MAG}};
-    ws.getCell(fila,4).value = `Inicio cosecha proyectado: ${s.an.inicio?fCorta(s.an.inicio):'—'} · ventana ${s.an.ventana===null?'—':Math.round(s.an.ventana)} días · peso proyectado ${fmt(s.an.pesoProy)} g`;
+    ws.getCell(fila,4).value = s.an.fechaCosecha ? `Fecha de cosecha: ${fCorta(s.an.fechaCosecha)} · peso a cosecha ${fmt(s.an.pesoProy)} g · diámetro a cosecha ${fmt(s.an.diamProy)} mm` : 'Sin fecha de cosecha: se usa el peso actual';
     fila++;
     const enc = ['', ...s.xs.map(x=>fCorta(x.m.fecha))];
     const hr = ws.getRow(fila); hr.values = enc; hr.eachCell((c,i)=>{ if(i>1) estiloEnc(c); }); fila++;
@@ -622,7 +648,7 @@ async function exportarMedicionesPera(){
     ws.getCell(fila,1).value = b.titulo; ws.getCell(fila,1).font = {bold:true, size:12, color:{argb:MAG}}; fila++;
     const hr = ws.getRow(fila); hr.values = ['', ...fs.map(f=>nombreSerie(f.c, f.sector))]; hr.height = 30; hr.eachCell((c,i)=>{ if(i>1) estiloEnc(c); }); fila++;
     const mets = [['Fecha medición', f=>fCorta(f.x.m.fecha)], ...metricas.map(([l,fn,fm])=>[l, f=>fn(f.x), fm]),
-      ['Inicio cosecha proyectado', f=>f.an.inicio?fCorta(f.an.inicio):'—'], ['Peso proyectado (g)', f=>r1(f.an.pesoProy)]];
+      ['Fecha de cosecha', f=>f.an.fechaCosecha?fCorta(f.an.fechaCosecha):'—'], ['Peso a cosecha (g)', f=>f.an.fechaCosecha?r1(f.an.pesoProy):null]];
     mets.forEach(([lbl, fn, fm])=>{ const r = ws.getRow(fila); r.values = [lbl, ...fs.map(fn)]; if(fm) for(let i=2;i<=fs.length+1;i++) r.getCell(i).numFmt = fm; fila++; });
     fila++;
   }
@@ -633,7 +659,7 @@ async function exportarMedicionesPera(){
   const filasCur = [];
   series.forEach(s=>{
     s.xs.forEach(x=> filasCur.push([fechaX(x.m.fecha), s.c?.productor||'', s.c?.nombre||'', s.sec||'', 'Medición', x.s.nPeso, ...ks.map(k=>x.s.nPeso?x.s.curva.pct[k]:null)]));
-    if(s.an.proyectados.length) filasCur.push([s.an.inicio?fechaX(s.an.inicio):null, s.c?.productor||'', s.c?.nombre||'', s.sec||'', 'Proyectado a cosecha', s.an.proyectados.length, ...ks.map(k=>s.an.curvaProy.pct[k])]);
+    if(s.an.proyectados.length && s.an.fechaCosecha) filasCur.push([fechaX(s.an.fechaCosecha), s.c?.productor||'', s.c?.nombre||'', s.sec||'', 'Proyectado a cosecha', s.an.proyectados.length, ...ks.map(k=>s.an.curvaProy.pct[k])]);
   });
   const fmtCur = {1:'dd-mm-yyyy'}; ks.forEach((k,i)=>fmtCur[7+i]='0%');
   tabla(ws, 4, ['Fecha','Productor','Cuartel','Sector','Tipo','N° frutos', ...ks.map(k=>'Cal. '+k)], filasCur, fmtCur);
@@ -642,8 +668,9 @@ async function exportarMedicionesPera(){
   // 5. Proyección y kg
   ws = hoja('Proyección y kg', 'Proyección a cosecha y kilos por calibre');
   const filasPro = series.map(s=>[s.c?.productor||'', s.c?.nombre||'', s.sec||'', s.an.ms.length?fechaX(s.an.ms[s.an.ms.length-1].m.fecha):null,
-    r2(s.an.gan), s.an.ganFuente, r2(s.an.perd), s.an.perdFuente, s.an.inicio?fechaX(s.an.inicio):null, s.an.ventana===null?null:Math.round(s.an.ventana), r1(s.an.pesoProy)]);
-  fila = tabla(ws, 4, ['Productor','Cuartel','Sector','Última medición','Ganancia (g/día)','Origen ganancia','Pérdida (Lb/día)','Origen pérdida',`Inicio cosecha (${CFG.umbralInicio} Lb)`,`Días ventana (a ${CFG.umbralFin} Lb)`,'Peso proyectado (g)'], filasPro, {4:'dd-mm-yyyy',9:'dd-mm-yyyy'});
+    r1(s.an.pesoActual), r2(s.an.gan), s.an.ganFuente, r1(s.an.diamActual), r2(s.an.ganD),
+    s.an.fechaCosecha?fechaX(s.an.fechaCosecha):null, s.an.fechaCosecha?Math.round(s.an.diasProy):null, s.an.fechaCosecha?r1(s.an.pesoProy):null, s.an.fechaCosecha?r1(s.an.diamProy):null]);
+  fila = tabla(ws, 4, ['Productor','Cuartel','Sector','Última medición','Peso actual (g)','Ganancia (g/día)','Origen ganancia','Diámetro actual (mm)','Ganancia (mm/día)','Fecha de cosecha','Días hasta cosecha','Peso a cosecha (g)','Diámetro a cosecha (mm)'], filasPro, {4:'dd-mm-yyyy',10:'dd-mm-yyyy'});
   fila += 2;
   const filasKg = [];
   for(const cid of [...new Set(series.map(s=>s.cid))]){
@@ -653,25 +680,23 @@ async function exportarMedicionesPera(){
       e.kgHa===null?null:Math.round(e.kgHa), e.kgTot===null?null:Math.round(e.kgTot), e.bins===null?null:Math.round(e.bins*10)/10, ...ks.map(k=>e.kgCal[k]===null?null:Math.round(e.kgCal[k]))]);
   }
   ws.getCell(fila,1).value = `Kilos estimados (bins de ${CFG.kgBin} kg)`; ws.getCell(fila,1).font = {bold:true, size:12, color:{argb:MAG}}; fila++;
-  tabla(ws, fila, ['Productor','Cuartel','Fuente kg','Frutos/planta','pl/ha','ha','Peso proy. (g)','kg/ha','kg totales','Bins', ...ks.map(k=>'kg cal. '+k)], filasKg, {8:'#,##0',9:'#,##0'});
+  tabla(ws, fila, ['Productor','Cuartel','Fuente kg','Frutos/planta','pl/ha','ha','Peso usado (g)','kg/ha','kg totales','Bins', ...ks.map(k=>'kg cal. '+k)], filasKg, {8:'#,##0',9:'#,##0'});
 
   // 6. Datos fruto a fruto
   ws = hoja('Fruto a fruto', 'Datos ingresados fruto a fruto');
   const filasFr = [];
   sel.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha) || (a.productor||'').localeCompare(b.productor||'')).forEach(m=>{
     (m.frutos||[]).forEach((f,i)=>{ if(!Object.values(f).some(x=>x!==null && x!=='')) return;
-      const p = presionFruto(f);
-      filasFr.push([fechaX(m.fecha), m.productor||'', m.cuartelNombre||'', m.sector||'', i+1, num(f.peso), num(f.peso)===null?'':calibreDe(num(f.peso)), num(f.c1), num(f.c2), p===null?null:r2(p), num(f.brix), f.color||'']); });
+      if(num(f.peso)===null && num(f.diam)===null) return;
+      filasFr.push([fechaX(m.fecha), m.productor||'', m.cuartelNombre||'', m.sector||'', i+1, num(f.peso), num(f.peso)===null?'':calibreDe(num(f.peso)), num(f.diam)]); });
   });
-  tabla(ws, 4, ['Fecha','Productor','Cuartel','Sector','N° fruto','Peso (g)','Calibre','Cara 1 (Lb)','Cara 2 (Lb)','Presión (Lb)','°Brix','Color fondo'], filasFr, {1:'dd-mm-yyyy'});
+  tabla(ws, 4, ['Fecha','Productor','Cuartel','Sector','N° fruto','Peso (g)','Calibre','Diámetro (mm)'], filasFr, {1:'dd-mm-yyyy'});
   ws.views=[{state:'frozen', ySplit:4}];
 
   // 7. Parámetros usados
   ws = hoja('Parámetros', 'Parámetros usados en el cálculo');
   fila = tabla(ws, 4, ['Parámetro','Valor'], [
-    ['Inicio de cosecha (Lb)', CFG.umbralInicio], ['Fin de ventana (Lb)', CFG.umbralFin], ['kg por bin', CFG.kgBin],
-    ['Ganancia por defecto (g/día)', CFG.ganDef], ['Pérdida por defecto (Lb/día)', CFG.perdDef],
-    ['Presión alta sobre (Lb)', CFG.presAlta], ['Presión óptima desde (Lb)', CFG.presOptima], ['Presión baja hasta (Lb)', CFG.presBaja],
+    ['kg por bin', CFG.kgBin], ['Ganancia de peso por defecto (g/día)', CFG.ganDef],
     ['Caja de referencia (kg)', CFG.cajaRefKg], ['Frutos sugeridos por medición', CFG.frutosSugeridos]]);
   fila += 2;
   tabla(ws, fila, ['Calibre','Peso mín (g)','Peso máx (g)',`Peso teórico (caja ${CFG.cajaRefKg} kg)`,'Mín − teórico','Máx − teórico'],
@@ -685,15 +710,12 @@ async function exportarMedicionesPera(){
 
 /* ---------- CONFIGURACIÓN ---------- */
 const CAMPOS_CFG = [
-  ['umbralInicio','Inicio de cosecha (Lb)'], ['umbralFin','Fin de ventana de cosecha (Lb)'], ['kgBin','kg por bin'],
-  ['ganDef','Ganancia por defecto (g/día)'], ['perdDef','Pérdida de presión por defecto (Lb/día)'],
-  ['presAlta','Presión alta sobre (Lb)'], ['presOptima','Óptima desde (Lb)'], ['presBaja','Presión baja hasta (Lb)'],
+  ['kgBin','kg por bin'], ['ganDef','Ganancia de peso por defecto (g/día) · si hay una sola medición'],
   ['cajaRefKg','Caja de referencia (kg)'], ['frutosSugeridos','Frutos sugeridos por medición']
 ];
 function renderConfig(){
   $('cfgCampos').innerHTML = CAMPOS_CFG.map(([k,l])=>`<div class="field"><label>${l}</label><input type="number" step="any" id="cfg-${k}" value="${CFG[k]}"></div>`).join('') +
-    `<div class="field"><label>Registrar °Brix por defecto</label><select id="cfg-brixDef"><option value="0">No</option><option value="1" ${CFG.brixDef?'selected':''}>Sí</option></select></div>
-     <div class="field"><label>Registrar color de fondo por defecto</label><select id="cfg-colorDef"><option value="0">No</option><option value="1" ${CFG.colorDef?'selected':''}>Sí</option></select></div>`;
+'';
   pintarTablaCalibres();
   ['cajaRefKg'].forEach(k=> $('cfg-'+k).addEventListener('input', pintarTablaCalibres));
 }
@@ -714,14 +736,12 @@ function pintarTablaCalibres(lista){
 window.quitarCalibre = i=>{ const l = leerCalibresForm(); l.splice(i,1); pintarTablaCalibres(l); };
 function initConfig(){
   $('btnAgregarCalibre').addEventListener('click', ()=>{ const l = leerCalibresForm(); l.push({cal:'', min:0, max:0}); pintarTablaCalibres(l.map(c=>({...c}))); });
-  $('btnRestaurarCfg').addEventListener('click', ()=>{ if(!confirm('¿Volver a los valores originales (tabla de tu planilla, 16,5 Lb, 450 kg/bin, caja 18 kg)?')) return; CFG = JSON.parse(JSON.stringify(CFG_PERA_DEF)); renderConfig(); });
+  $('btnRestaurarCfg').addEventListener('click', ()=>{ if(!confirm('¿Volver a los valores originales (tabla de tu planilla, 450 kg/bin, caja 18 kg)?')) return; CFG = JSON.parse(JSON.stringify(CFG_PERA_DEF)); renderConfig(); });
   $('btnGuardarCfg').addEventListener('click', async ()=>{
     const nuevo = {...CFG};
     CAMPOS_CFG.forEach(([k])=>{ const v = num($('cfg-'+k).value); if(v!==null) nuevo[k] = v; });
-    nuevo.brixDef = $('cfg-brixDef').value==='1'; nuevo.colorDef = $('cfg-colorDef').value==='1';
     nuevo.calibres = leerCalibresForm().sort((a,b)=>b.min-a.min);
     if(!nuevo.calibres.length){ alert('La tabla de calibres no puede quedar vacía.'); return; }
-    if(nuevo.umbralFin >= nuevo.umbralInicio){ alert('El fin de la ventana debe ser menor que el inicio de cosecha.'); return; }
     nuevo.actualizadoEn = new Date().toISOString(); nuevo.actualizadoPor = correoActual;
     if(await escrituraOffline(()=>db.collection(COL_CONFIG).doc('pera').set(nuevo))){ CFG = nuevo; alert('Configuración guardada.'); renderConfig(); }
     else alert('No se pudo guardar.');

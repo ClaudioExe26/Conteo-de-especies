@@ -132,7 +132,7 @@
       <h2>Estimaciones</h2>
       <p class="sub">Elige la especie. Los trabajadores no ven esta sección.</p>
       <div class="est-especies">
-        <button class="est-esp" data-est="pera"><span class="ico">🍐</span><b>Peras</b><small>Peso, presión, inicio de cosecha y kilos</small></button>
+        <button class="est-esp" data-est="pera"><span class="ico">🍐</span><b>Peras</b><small>Peso, diámetro, calibres y kilos</small></button>
         <button class="est-esp" data-est="kiwi"><span class="ico">🥝</span><b>Kiwis</b><small class="pronto">Próximamente</small></button>
         <button class="est-esp" data-est="uva"><span class="ico">🍇</span><b>Uva de mesa</b><small class="pronto">Próximamente</small></button>
         <button class="est-esp" data-est="ciruela"><span class="ico">🍑</span><b>Ciruelas</b><small class="pronto">Próximamente</small></button>
@@ -143,7 +143,7 @@
     <div class="card" id="estPera" style="display:none;">
       <button class="btn btn-secondary btn-sm" id="btnVolverEspecies" style="margin-bottom:12px;">← Volver a especies</button>
       <h2>🍐 Estimación peras</h2>
-      <p class="sub">Tus mediciones de peso y presión. Con ellas se calcula la evolución, el inicio de cosecha, la curva de calibres proyectada y los kilos.</p>
+      <p class="sub">Tus mediciones de peso y diámetro. Con ellas y el conteo de frutos se calcula la evolución, la curva de calibres a la fecha de cosecha y los kilos, bins por hectárea y totales.</p>
       <div class="subnav">
         <button data-sub="mediciones" class="active">Mediciones</button>
         <button data-sub="analisis">Análisis y kilos</button>
@@ -163,12 +163,10 @@
           <div class="grid" style="margin-top:10px;">
             <div class="field"><label>Fecha de la medición</label><input type="date" id="medFecha"></div>
             <div class="field" id="medSectorBox"><label>Sector</label><select id="medSector"></select></div>
-            <div class="field"><label>Datos extra</label>
-              <label class="chk"><input type="checkbox" id="medUsaBrix"> °Brix</label>
-              <label class="chk"><input type="checkbox" id="medUsaColor"> Color de fondo</label></div>
+            <div class="field"><label>Se mide</label><p class="sub" style="margin:4px 0 0;">Peso (g) y diámetro (mm) de cada fruto.</p><div id="medMedir" style="display:none;"></div></div>
           </div>
           <p class="sub" id="medContador"></p>
-          <p class="sub" style="margin-top:-8px;">Llena en el orden que quieras: con <b>Enter</b> o las flechas bajas por la misma columna (por ejemplo, los 30 pesos primero y después las presiones). Las celdas vacías no cuentan. Se guarda solo.</p>
+          <p class="sub" style="margin-top:-8px;">Llena en el orden que quieras: con <b>Enter</b> o las flechas bajas por la misma columna (por ejemplo, los 30 pesos primero y después los 30 diámetros). Las celdas vacías no cuentan. Se guarda solo.</p>
           <div id="medTabla" class="scroll-x"></div>
           <div class="actions">
             <button class="btn btn-secondary" id="btnMas10">+ 10 filas</button>
