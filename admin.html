@@ -19,6 +19,7 @@
 <script src="comun.js"></script>
 <script src="estimacion.js"></script>
 <script src="estimacion_uva.js"></script>
+<script src="planificacion.js"></script>
 <script src="estadistica.js"></script>
 </head>
 <body>
@@ -52,6 +53,7 @@
   <button data-view="v-resumen" class="active">Resumen</button>
   <button data-view="v-labores">Labores</button>
   <button data-view="v-cuarteles">Cuarteles</button>
+  <button data-view="v-plan">Planificación</button>
   <button data-view="v-estimacion">Estimaciones</button>
   <button data-view="v-gps">Mapa de plantas</button>
 </nav>
@@ -126,6 +128,30 @@
         <select id="cuFiltroProd"></select>
       </div>
       <div id="listaCuarteles" class="scroll-x"></div>
+    </div>
+  </section>
+
+  <!-- PLANIFICACIÓN SEMANAL + AVANCE -->
+  <section id="v-plan" class="view">
+    <div class="card">
+      <h2>Avance de los controles</h2>
+      <p class="sub">De lo macro a lo micro: toca una especie para ver sus productores, y un productor para ver sus variedades y cuarteles. Cada cuartel avanza con las plantas contadas en la temporada frente a las sugeridas por sus hectáreas.</p>
+      <div class="filter-row"><div class="field" style="margin:0;min-width:160px;"><label>Temporada</label><select id="avTemporada"></select></div></div>
+      <div id="avContenido"></div>
+    </div>
+    <div class="card">
+      <h2>Planificación semanal</h2>
+      <p class="sub">Toca un día vacío de un contador para planificar una labor. Toca una barra para editarla o borrarla. Las barras se llenan solas a medida que llegan los conteos de sus cuarteles.</p>
+      <div class="filter-row" style="align-items:center;">
+        <button class="btn btn-secondary btn-sm" id="ganttAnt">‹ Semana anterior</button>
+        <b id="ganttSemana" style="min-width:220px;text-align:center;"></b>
+        <button class="btn btn-secondary btn-sm" id="ganttSig">Semana siguiente ›</button>
+        <button class="btn btn-secondary btn-sm" id="ganttHoy">Hoy</button>
+        <span style="flex:1"></span>
+        <button class="btn btn-secondary btn-sm" id="btnNuevoContador">+ Contador</button>
+        <button class="btn btn-secondary btn-sm" id="btnQuitarContador">Quitar contador</button>
+      </div>
+      <div id="ganttContenido" class="scroll-x"></div>
     </div>
   </section>
 
@@ -296,6 +322,7 @@ function activarVista(view, laborId){
   if(view==='v-labores') renderLabores();
   if(view==='v-cuarteles'){ limpiarFormCuartel(); renderCuarteles(); }
   if(view==='v-estimacion') mostrarEspeciesEstimacion();
+  if(view==='v-plan') abrirPlanificacion();
   if(view==='v-gps') abrirMapa(laborId);
 }
 document.querySelectorAll('nav.tabs button').forEach(b=> b.addEventListener('click', ()=>activarVista(b.dataset.view)));
@@ -586,6 +613,7 @@ $('btnCerrarSesion').addEventListener('click', async ()=>{ if(confirm('¿Cerrar 
 actualizarEstadoConexion();
 initModuloEstimacion();
 initEstimacionUva();
+initPlanificacion();
 if(initFirebase()){
   auth.onAuthStateChanged(u=>{
     const ok = u && !u.isAnonymous && esAdminEmail(u.email);
