@@ -18,6 +18,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="comun.js"></script>
 <script src="estimacion.js"></script>
+<script src="estimacion_uva.js"></script>
 <script src="estadistica.js"></script>
 </head>
 <body>
@@ -99,6 +100,9 @@
       <div class="grid">
         <div class="field"><label>Productor / Campo</label><input type="text" id="c-productor" list="dl-productores" placeholder="Ej: Fundo El Parrón"><datalist id="dl-productores"></datalist></div>
         <div class="field"><label>Zona</label><input type="text" id="c-zona" placeholder="Ej: Rengo, San Fernando"></div>
+        <div class="field"><label>Razón social — opcional</label><input type="text" id="c-razonSocial" placeholder="Ej: Soc. Agrícola San Charbel Ltda."></div>
+        <div class="field"><label>CSG — opcional</label><input type="text" id="c-csg" placeholder="Ej: 107346"></div>
+        <div class="field"><label>Predio — opcional</label><input type="text" id="c-predio" placeholder="Ej: Fundo El Esfuerzo"></div>
         <div class="field"><label>Variedad</label><input type="text" id="c-variedad" list="dl-variedades-c" placeholder="Elige o escribe"><datalist id="dl-variedades-c"></datalist></div>
         <div class="field"><label>Nombre del cuartel</label><input type="text" id="c-nombre" placeholder="Ej: Cuartel 4"></div>
         <div class="field"><label>Año de plantación</label><input type="number" id="c-anioplant" placeholder="2018"></div>
@@ -133,17 +137,17 @@
       <p class="sub">Elige la especie. Los trabajadores no ven esta sección.</p>
       <div class="est-especies">
         <button class="est-esp" data-est="pera"><span class="ico">🍐</span><b>Peras</b><small>Peso, diámetro, calibres y kilos</small></button>
-        <button class="est-esp" data-est="kiwi"><span class="ico">🥝</span><b>Kiwis</b><small class="pronto">Próximamente</small></button>
-        <button class="est-esp" data-est="uva"><span class="ico">🍇</span><b>Uva de mesa</b><small class="pronto">Próximamente</small></button>
-        <button class="est-esp" data-est="ciruela"><span class="ico">🍑</span><b>Ciruelas</b><small class="pronto">Próximamente</small></button>
+        <button class="est-esp" data-est="kiwi"><span class="ico">🥝</span><b>Kiwis</b><small>Peso de frutos y kilos</small></button>
+        <button class="est-esp" data-est="uva"><span class="ico">🍇</span><b>Uva de mesa</b><small>Racimos, peso racimo y cajas</small></button>
+        <button class="est-esp" data-est="ciruela"><span class="ico">🍑</span><b>Ciruelas</b><small>Peso, diámetro y kilos</small></button>
       </div>
     </div>
 
     <!-- módulo pera -->
     <div class="card" id="estPera" style="display:none;">
       <button class="btn btn-secondary btn-sm" id="btnVolverEspecies" style="margin-bottom:12px;">← Volver a especies</button>
-      <h2>🍐 Estimación peras</h2>
-      <p class="sub">Tus mediciones de peso y diámetro. Con ellas y el conteo de frutos se calcula la evolución, la curva de calibres a la fecha de cosecha y los kilos, bins por hectárea y totales.</p>
+      <h2 id="estTitulo">🍐 Estimación peras</h2>
+      <p class="sub" id="estSub"></p>
       <div class="subnav">
         <button data-sub="mediciones" class="active">Mediciones</button>
         <button data-sub="analisis">Análisis y kilos</button>
@@ -163,7 +167,7 @@
           <div class="grid" style="margin-top:10px;">
             <div class="field"><label>Fecha de la medición</label><input type="date" id="medFecha"></div>
             <div class="field" id="medSectorBox"><label>Sector</label><select id="medSector"></select></div>
-            <div class="field"><label>Se mide</label><p class="sub" style="margin:4px 0 0;">Peso (g) y diámetro (mm) de cada fruto.</p><div id="medMedir" style="display:none;"></div></div>
+            <div class="field"><label>Se mide</label><p class="sub" id="medSeMide" style="margin:4px 0 0;">Peso (g) y diámetro (mm) de cada fruto.</p><div id="medMedir" style="display:none;"></div></div>
           </div>
           <p class="sub" id="medContador"></p>
           <p class="sub" style="margin-top:-8px;">Llena en el orden que quieras: con <b>Enter</b> o las flechas bajas por la misma columna (por ejemplo, los 30 pesos primero y después los 30 diámetros). Las celdas vacías no cuentan. Se guarda solo.</p>
@@ -211,7 +215,7 @@
 
       <div class="subvista" id="sub-config" style="display:none;">
         <div class="grid" id="cfgCampos"></div>
-        <h3 class="h3sec">Tabla de calibres Packham's (por peso)</h3>
+        <h3 class="h3sec" id="cfgTituloCal">Tabla de calibres Packham's (por peso)</h3>
         <div id="cfgCalibres" class="scroll-x"></div>
         <div class="actions">
           <button class="btn btn-secondary" id="btnAgregarCalibre">+ Agregar calibre</button>
@@ -219,6 +223,31 @@
           <button class="btn btn-primary" id="btnGuardarCfg">Guardar configuración</button>
         </div>
       </div>
+    </div>
+
+    <!-- módulo uva de mesa: planilla de cajas -->
+    <div class="card" id="estUva" style="display:none;">
+      <button class="btn btn-secondary btn-sm" id="btnVolverEspeciesUva" style="margin-bottom:12px;">← Volver a especies</button>
+      <h2>🍇 Estimación uva de mesa</h2>
+      <p class="sub">Una fila por cuartel. <b>Cjs/ha</b> = racimos/planta × peso prom. racimo (kg) × plantas/ha × % embalaje ÷ <span id="uvaKgCajaTxt">8,3</span> kg. Los racimos/planta salen del último conteo de la app (puedes escribir otro valor encima). Todo se guarda solo al salir de la celda.</p>
+      <div class="filter-row">
+        <select id="uvaFiltroRS" style="min-width:260px;"></select>
+        <button class="btn btn-primary" id="btnUvaExcel">📥 Exportar Excel</button>
+        <button class="btn btn-secondary" id="btnUvaRefrescar">↻ Actualizar conteos</button>
+      </div>
+      <div class="summary-strip" id="uvaTotales"></div>
+      <div id="uvaAviso"></div>
+      <div id="uvaTabla" class="scroll-x"></div>
+      <details class="uva-cfg">
+        <summary>Configuración</summary>
+        <div class="grid" style="margin-top:10px;">
+          <div class="field"><label>kg por caja</label><input type="number" step="any" id="uvaCfgKgCaja"></div>
+          <div class="field"><label>% embalaje por defecto</label><input type="number" step="any" id="uvaCfgEmb"></div>
+          <div class="field"><label>Racimos que cuentan (del conteo)</label><div id="uvaCfgCats" class="chk-list"></div></div>
+        </div>
+        <p class="sub">Los pámpanos nunca se suman a racimos. El % de embalaje de cada fila manda sobre el valor por defecto.</p>
+        <div class="actions"><button class="btn btn-primary" id="btnUvaGuardarCfg">Guardar configuración</button></div>
+      </details>
     </div>
   </section>
 
@@ -331,7 +360,7 @@ function setEspecieCuartel(esp){
   if(esp==='pera' && !$('c-variedad').value) $('c-variedad').value = "Packham's Triumph";
 }
 function limpiarFormCuartel(){
-  ['c-productor','c-zona','c-variedad','c-nombre','c-anioplant','c-hectareas','c-disthilera','c-distplanta','c-densidadmanual','c-sectores'].forEach(id=>$(id).value='');
+  ['c-productor','c-zona','c-razonSocial','c-csg','c-predio','c-variedad','c-nombre','c-anioplant','c-hectareas','c-disthilera','c-distplanta','c-densidadmanual','c-sectores'].forEach(id=>$(id).value='');
   $('pickCuartel').value=''; $('cuartelFormTitle').textContent='Nuevo cuartel';
   setEspecieCuartel(null); actualizarSugerenciaCuartel();
 }
@@ -345,7 +374,7 @@ $('pickCuartel').addEventListener('change', async e=>{
   const c = await getCuartel(e.target.value);
   if(!c){ limpiarFormCuartel(); return; }
   setEspecieCuartel(c.especie);
-  ['productor','zona','variedad','nombre','anioplant','hectareas','disthilera','distplanta','densidadmanual'].forEach(k=> $('c-'+k).value = c[k]||'');
+  ['productor','zona','razonSocial','csg','predio','variedad','nombre','anioplant','hectareas','disthilera','distplanta','densidadmanual'].forEach(k=> $('c-'+k).value = c[k]||'');
   $('c-sectores').value = (c.sectores||[]).join(', ');
   $('cuartelFormTitle').textContent='Editando: '+c.nombre;
   actualizarSugerenciaCuartel();
@@ -360,6 +389,7 @@ $('btnGuardarCuartel').addEventListener('click', async ()=>{
   const c = {
     id: idEdit || nuevoId('cf'), especie: cuEspecieSel,
     productor: $('c-productor').value.trim(), zona: $('c-zona').value.trim(), variedad, nombre,
+    razonSocial: $('c-razonSocial').value.trim(), csg: $('c-csg').value.trim(), predio: $('c-predio').value.trim(),
     anioplant: $('c-anioplant').value, hectareas: $('c-hectareas').value,
     disthilera: $('c-disthilera').value, distplanta: $('c-distplanta').value, densidadmanual: $('c-densidadmanual').value,
     sectores: $('c-sectores').value.split(',').map(x=>x.trim()).filter(Boolean),
@@ -407,12 +437,14 @@ window.borrarCuartel = async id=>{
 };
 
 /* ================== ESTIMACIONES: elección de especie ================== */
-function mostrarEspeciesEstimacion(){ $('estElegir').style.display=''; $('estPera').style.display='none'; }
+function mostrarEspeciesEstimacion(){ $('estElegir').style.display=''; $('estPera').style.display='none'; $('estUva').style.display='none'; }
 document.querySelectorAll('.est-esp').forEach(b=> b.addEventListener('click', ()=>{
-  if(b.dataset.est==='pera'){ $('estElegir').style.display='none'; $('estPera').style.display=''; window.scrollTo({top:0}); abrirEstimacion(); }
-  else alert(`La estimación de ${b.querySelector('b').textContent.toLowerCase()} la trabajamos más adelante.`);
+  $('estElegir').style.display='none'; window.scrollTo({top:0});
+  if(b.dataset.est==='uva'){ $('estUva').style.display=''; abrirEstimacionUva(); }
+  else { $('estPera').style.display=''; abrirEstimacion(b.dataset.est); }
 }));
 $('btnVolverEspecies').addEventListener('click', mostrarEspeciesEstimacion);
+$('btnVolverEspeciesUva').addEventListener('click', mostrarEspeciesEstimacion);
 
 /* ================== MAPA DE PLANTAS (GPS) ================== */
 let mapaPlantas = null, capaPuntos = null, puntosActuales = [];
@@ -553,6 +585,7 @@ $('btnCerrarSesion').addEventListener('click', async ()=>{ if(confirm('¿Cerrar 
 
 actualizarEstadoConexion();
 initModuloEstimacion();
+initEstimacionUva();
 if(initFirebase()){
   auth.onAuthStateChanged(u=>{
     const ok = u && !u.isAnonymous && esAdminEmail(u.email);
