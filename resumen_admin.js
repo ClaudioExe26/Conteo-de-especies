@@ -119,7 +119,7 @@ function tarjetasResumenAdmin(conteos, f){
         <div class="res-est"><div class="res-est-tit">Estimación</div>
           <div class="vmeta"><div>Peso racimo<span>${a.peso===null?'—':fmt(a.peso,2)+' kg'}</span></div><div>% embalaje<span>${a.emb===null?'—':fmt(a.emb,0)+'%'}</span></div>
             <div>Cajas/ha<span>${a.cajasHa===null?'—':fmt(a.cajasHa,0)}</span></div><div>Cajas totales<span>${a.cajas===null?'—':fmt(a.cajas,0)}</span></div></div>
-          ${a.nCon<a.n ? `<div class="res-mini">${a.n-a.nCon} de ${a.n} cuartel(es) sin cajas: falta peso de racimo, distancias o ha en Estimaciones → Uva.</div>` : `<div class="res-mini">Caja de ${fmt(CFG_UVA.kgCaja,1)} kg · ${a.n} cuartel(es)</div>`}
+          ${a.nCon<a.n ? `<div class="res-mini">Cajas de ${fmt(CFG_UVA.kgCaja,1)} kg en ${fmt(a.haCon,2)} ha · ${a.n-a.nCon} de ${a.n} cuartel(es) sin cajas: falta peso de racimo, distancias o ha en Estimaciones → Uva.</div>` : `<div class="res-mini">Cajas de ${fmt(CFG_UVA.kgCaja,1)} kg en ${fmt(a.haCon||a.ha,2)} ha</div>`}
         </div></div>`;
     }
     const a = agregadoKg(kilosDe(g.especie, f, g.variedad));
