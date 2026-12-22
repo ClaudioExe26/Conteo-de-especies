@@ -21,6 +21,7 @@
 <script src="estimacion_uva.js"></script>
 <script src="planificacion.js"></script>
 <script src="resumen_admin.js"></script>
+<script src="mover_plantas.js"></script>
 <script src="estadistica.js"></script>
 </head>
 <body>
@@ -352,7 +353,7 @@ async function renderLabores(){
         return `<tr><td class="txt">${l.fecha||'—'}</td><td class="txt"><span class="chip-esp">${icoEsp(l.especie)} ${nombreEsp(l.especie)}</span></td><td class="txt">${esc(l.productor||'—')}</td><td class="txt">${esc(l.cuartelNombre||'—')}</td><td class="txt">${esc(l.variedad)}</td><td class="txt">${esc(l.responsable||'—')}</td>
         <td>${r.n}</td><td><b>${fmt(r.prom)}</b> ${l.especie==='uva'?'rac.':'fr.'}</td><td>${r.cv===null?'—':fmt(r.cv,0)+'%'}</td>
         <td>${l.especie==='uva'&&r.total?fmt(r.conformados/r.total*100,0)+'%':'—'}</td><td>${l.especie==='uva'?fmt(r.bayasProm):'—'}</td><td>${kg===null?'—':fmt(kg,0)}</td>
-        <td style="white-space:nowrap;"><button class="icon-edit" onclick="verLabor('${l.id}')">ver</button><button class="icon-del" onclick="borrarLabor('${l.id}')">borrar</button></td></tr>`; }).join('') +
+        <td style="white-space:nowrap;"><button class="icon-edit" onclick="verLabor('${l.id}')">ver</button><button class="icon-edit" onclick="moverPlantas('${l.id}')" title="Mover plantas a otra labor o cuartel">mover</button><button class="icon-del" onclick="borrarLabor('${l.id}')">borrar</button></td></tr>`; }).join('') +
       '</tbody></table>';
   };
   ['hFiltroEsp','hFiltroProd','hFiltroVar','hFiltroTemp','hFiltroResp'].forEach(id=>$(id).onchange=draw);
@@ -361,7 +362,8 @@ async function renderLabores(){
 }
 window.verLabor = async id=>{ const l = (await listLabores()).find(x=>x.id===id); if(!l) return;
   const conGps = (l.muestras||[]).some(m=>m.gps);
-  abrirModal('Detalle de la labor', (conGps?`<div style="margin-bottom:10px;"><button class="btn btn-secondary btn-sm" onclick="mapaDeLabor('${l.id}')">🗺️ Ver plantas en el mapa</button></div>`:'') + htmlDetalleLabor(l)); };
+  const cambios = (l.cambiosAdmin||[]).map(c=>`<li>${c.t?new Date(c.t).toLocaleString('es-CL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}):''} · ${esc(c.accion)} · ${c.plantas} planta(s)${c.desdeCuartel?' desde '+esc(c.desdeCuartel):''}${c.haciaCuartel?' hacia '+esc(c.haciaCuartel):''} · ${esc(c.por||'')}</li>`).join('');
+  abrirModal('Detalle de la labor', `<div style="margin-bottom:10px;"><button class="btn btn-secondary btn-sm" onclick="moverPlantas('${l.id}')">↔ Mover plantas</button></div>` + (cambios?`<div class="note-box" style="margin-bottom:10px;"><b>Cambios hechos por el administrador</b><ul style="margin:4px 0 0 18px;padding:0;">${cambios}</ul></div>`:'') + (conGps?`<div style="margin-bottom:10px;"><button class="btn btn-secondary btn-sm" onclick="mapaDeLabor('${l.id}')">🗺️ Ver plantas en el mapa</button></div>`:'') + htmlDetalleLabor(l)); };
 window.borrarLabor = async id=>{
   const l = (await listLabores()).find(x=>x.id===id); if(!l) return;
   if(!confirm(`¿Borrar la labor del ${l.fecha} (${l.cuartelNombre}, ${l.responsable||'sin responsable'})? No se puede deshacer.`)) return;
