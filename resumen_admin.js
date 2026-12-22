@@ -115,7 +115,6 @@ function tarjetasResumenAdmin(conteos, f){
       return `<div class="varcard">${cab}
         <div class="vmeta"><div>Plantas<span>${r.n}</span></div><div>Racimos/planta<span>${fmt(r.prom)}</span></div><div>CV<span>${r.cv===null?'—':fmt(r.cv,0)+'%'}</span></div>
           <div>Bayas por racimo<span>${r.bayasProm===null?'—':fmt(r.bayasProm)}</span>${r.bayasProm===null?'':`<small class="res-mini">${r.nRacimosBayas} racimos contados</small>`}</div></div>
-        ${distBarUva(r)}
         <div class="res-est"><div class="res-est-tit">Estimación</div>
           <div class="vmeta"><div>Peso racimo<span>${a.peso===null?'—':fmt(a.peso,2)+' kg'}</span></div><div>% embalaje<span>${a.emb===null?'—':fmt(a.emb,0)+'%'}</span></div>
             <div>Cajas/ha<span>${a.cajasHa===null?'—':fmt(a.cajasHa,0)}</span></div><div>Cajas totales<span>${a.cajas===null?'—':fmt(a.cajas,0)}</span></div></div>
