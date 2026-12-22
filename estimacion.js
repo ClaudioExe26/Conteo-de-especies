@@ -169,10 +169,11 @@ function analizarSerie(meds, fechaCosecha){
 
 /* ---------------- datos ---------------- */
 let cacheMed = null;
+let estSilencioso = false;   // el Resumen lee sin mostrar alertas
 async function listMediciones(force){
   if(cacheMed && !force) return cacheMed;
   try{ const s = await db.collection(SP().colMed).get(); cacheMed = s.docs.map(d=>d.data()); }
-  catch(e){ console.error(e); alert('No se pudieron leer las mediciones. ¿Están publicadas las reglas nuevas de Firestore?'); cacheMed = []; }
+  catch(e){ console.error(e); if(!estSilencioso) alert('No se pudieron leer las mediciones. ¿Están publicadas las reglas nuevas de Firestore?'); cacheMed = []; }
   return cacheMed;
 }
 async function cargarConfig(){
@@ -191,6 +192,21 @@ async function fechaCosechaDe(cuartelId){ return (await getEstimacion(cuartelId)
 async function guardarEstimacion(cuartelId, datos){
   const ok = await escrituraOffline(()=>db.collection(SP().colEst).doc(cuartelId).set({cuartelId, ...datos, actualizadoEn:new Date().toISOString()},{merge:true}));
   cacheEst = null; return ok;
+}
+// kilos estimados de cada cuartel de una especie (pera, kiwi, ciruela), para el Resumen.
+// Usa el mismo cálculo que Estimaciones y deja el módulo como estaba.
+async function kilosEspecie(esp){
+  const prev = {ESP, CFG, cacheMed, cacheEst};
+  ESP = esp; CFG = cfgDefDe(esp); cacheMed = null; cacheEst = null; estSilencioso = true;
+  const out = {};
+  try{
+    await cargarConfig();
+    const meds = await listMediciones(true);
+    const cs = (await listCuarteles()).filter(c=>c.especie===esp && c.activo!==false);
+    for(const c of cs){ const series = await seriesDeCuartel(c, meds); out[c.id] = {c, e: await estimarKg(c, series), kgBin: CFG.kgBin}; }
+  }catch(e){ console.error(e); }
+  finally{ ESP = prev.ESP; CFG = prev.CFG; cacheMed = prev.cacheMed; cacheEst = prev.cacheEst; estSilencioso = false; }
+  return out;
 }
 async function cuartelesPera(){ return (await listCuarteles(true)).filter(c=>c.especie===ESP).sort((a,b)=>((a.productor||'')+a.nombre).localeCompare((b.productor||'')+b.nombre)); }
 const nombreCuartel = c => c ? `${c.productor||'s/n'} · ${c.nombre}` : '—';

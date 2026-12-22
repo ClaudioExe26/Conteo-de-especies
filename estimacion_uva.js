@@ -16,10 +16,10 @@ async function cargarConfigUva(){
   CFG_UVA = JSON.parse(JSON.stringify(CFG_UVA_DEF));
   try{ const d = await db.collection(COL_CONFIG).doc('uva').get(); if(d.exists){ const x = d.data(); CFG_UVA = {...CFG_UVA, ...x, cats:{...CFG_UVA.cats, ...(x.cats||{})}}; } }catch(e){}
 }
-async function listEstUva(force){
+async function listEstUva(force, silencioso){
   if(cacheEstUva && !force) return cacheEstUva;
   try{ const s = await db.collection(COL_EST_UVA).get(); cacheEstUva = {}; s.docs.forEach(d=>cacheEstUva[d.id]=d.data()); }
-  catch(e){ console.error(e); alert('No se pudieron leer las estimaciones de uva. ¿Están publicadas las reglas nuevas de Firestore?'); cacheEstUva = {}; }
+  catch(e){ console.error(e); if(!silencioso) alert('No se pudieron leer las estimaciones de uva. ¿Están publicadas las reglas nuevas de Firestore?'); cacheEstUva = {}; }
   return cacheEstUva;
 }
 // Plantas/ha como la planilla: entero hacia abajo (10.000 / (hilera × planta)), o la densidad escrita a mano
@@ -29,14 +29,20 @@ function plantasHaUva(c){
   return (a && b) ? Math.floor(10000/(a*b)) : null;
 }
 // último conteo de la app: racimos por planta (categorías elegidas en Configuración) y conformación
-function conteoUva(cuartelId, labores){
-  const ls = labores.filter(l=>l.cuartelId===cuartelId && l.especie==='uva').sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
+// conteo de la app: TODAS las labores del cuartel en la temporada de su último conteo
+// (si se contó en varios días, se suman todas las plantas). Racimos por planta según las categorías elegidas.
+function conteoUva(cuartelId, labores, temporada){
+  const delCuartel = labores.filter(l=>l.cuartelId===cuartelId && l.especie==='uva');
+  if(!delCuartel.length) return null;
+  const tempDe = l => l.temporada || temporadaDesdeFecha(l.fecha);
+  const temp = temporada || delCuartel.map(tempDe).sort().pop();
+  const ls = delCuartel.filter(l=>tempDe(l)===temp).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
   if(!ls.length) return null;
-  const l = ls[0], r = resumenLabor('uva', l.muestras||[]);
+  const r = resumenLabor('uva', ls.flatMap(l=>l.muestras||[]));
   if(!r.n) return null;
   const cats = RACIMO_CATS.filter(k=>CFG_UVA.cats[k]);
   const tot = RACIMO_CATS.reduce((s,k)=>s+(r[k]||0),0);
-  return { fecha: l.fecha, n: r.n, rpp: cats.reduce((s,k)=>s+(r[k]||0),0)/r.n,
+  return { fecha: ls[0].fecha, n: r.n, nLab: ls.length, temporada: temp, rpp: cats.reduce((s,k)=>s+(r[k]||0),0)/r.n,
            pct: Object.fromEntries(RACIMO_CATS.map(k=>[k, tot ? (r[k]||0)/tot : null])) };
 }
 function calcularFilaUva(c, est, cont){
@@ -49,6 +55,14 @@ function calcularFilaUva(c, est, cont){
   const cjsTot = (cjsHa!==null && ha) ? cjsHa*ha : null;
   const comp = nU(est.cajasComprometidas);
   return {dens, ha, rpp, racManual, peso, emb, cjsHa, cjsTot, comp, dif: (cjsTot!==null && comp!==null) ? cjsTot-comp : null};
+}
+
+// filas de estimación de uva (para la planilla y para el Resumen)
+async function filasEstimacionUva(labores, temporada){
+  await cargarConfigUva();
+  const cs = (await listCuarteles()).filter(c=>c.especie==='uva' && c.activo!==false);
+  const ests = await listEstUva(false, true);
+  return cs.map(c=>{ const est = ests[c.id]||{}, cont = conteoUva(c.id, labores, temporada); return {c, est, cont, r: calcularFilaUva(c, est, cont)}; });
 }
 
 /* ---------------- interfaz ---------------- */
@@ -104,7 +118,7 @@ async function dibujarPlanillaUva(force){
 }
 function notaRacimos(r, cont){
   if(r.racManual!==null) return cont ? `a mano · conteo ${fmt(cont.rpp,1)}` : 'a mano';
-  return cont ? `conteo ${fMini(cont.fecha)} · ${cont.n} pl` : 'sin conteo';
+  return cont ? `conteo ${cont.nLab>1?cont.nLab+' labores, últ. ':''}${fMini(cont.fecha)} · ${cont.n} pl` : 'sin conteo';
 }
 const difHtml = d => d===null ? '—' : `<b style="color:${d<0?'#C0392B':'#1E8449'}">${d>0?'+':''}${fmt(d,0)}</b>`;
 const CAMPOS_CUARTEL_UVA = ['razonSocial','csg','predio','anioplant','disthilera','distplanta','hectareas'];

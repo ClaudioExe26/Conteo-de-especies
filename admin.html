@@ -20,6 +20,7 @@
 <script src="estimacion.js"></script>
 <script src="estimacion_uva.js"></script>
 <script src="planificacion.js"></script>
+<script src="resumen_admin.js"></script>
 <script src="estadistica.js"></script>
 </head>
 <body>
@@ -64,12 +65,14 @@
   <section id="v-resumen" class="view active">
     <div class="card">
       <h2>Resumen de la temporada</h2>
-      <p class="sub">Todas las labores de todos los trabajadores: promedio por planta y kg/ha estimado por especie y variedad.</p>
+      <p class="sub">Todas las labores de todos los trabajadores por especie y variedad. La estimación (cajas en uva, kg en las demás especies) sale de la pestaña Estimaciones.</p>
       <div class="filter-row">
         <div class="field" style="margin:0;min-width:160px;"><label>Temporada</label><select id="resTemporada"></select></div>
         <div class="field" style="margin:0;min-width:160px;"><label>Especie</label><select id="resEspecie"></select></div>
         <div class="field" style="margin:0;min-width:160px;"><label>Productor</label><select id="resProductor"></select></div>
+        <div class="field" style="margin:0;min-width:160px;"><label>Variedad</label><select id="resVariedad"></select></div>
       </div>
+      <div id="resTotales" class="res-totales"></div>
       <div id="resumenTarjetas"></div>
     </div>
   </section>
@@ -328,17 +331,7 @@ function activarVista(view, laborId){
 document.querySelectorAll('nav.tabs button').forEach(b=> b.addEventListener('click', ()=>activarVista(b.dataset.view)));
 
 /* ================== RESUMEN ================== */
-async function renderResumen(){
-  const ls = await listLabores(true);
-  const temps = [...new Set(ls.map(c=>c.temporada).filter(Boolean))].sort().reverse();
-  rellenar($('resTemporada'), temps.length ? temps.map(t=>`<option>${esc(t)}</option>`).join('') : '<option value="">—</option>');
-  rellenar($('resEspecie'), opcionesEsp('Todas'));
-  rellenar($('resProductor'), opciones([...new Set(ls.map(l=>l.productor).filter(Boolean))].sort(), 'Todos'));
-  const draw = ()=> $('resumenTarjetas').innerHTML = tarjetasResumen(ls.filter(c=>c.temporada===$('resTemporada').value &&
-      (!$('resEspecie').value||c.especie===$('resEspecie').value) && (!$('resProductor').value||c.productor===$('resProductor').value)));
-  ['resTemporada','resEspecie','resProductor'].forEach(id=>$(id).onchange=draw);
-  draw();
-}
+// renderResumen() está en resumen_admin.js
 
 /* ================== LABORES ================== */
 async function renderLabores(){
