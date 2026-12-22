@@ -77,44 +77,76 @@ async function datosPlanillaUva(force){
   const ests = await listEstUva(force);
   const labores = await listLabores(force);
   return cs.map(c=>{ const est = ests[c.id]||{}, cont = conteoUva(c.id, labores); return {c, est, cont, r: calcularFilaUva(c, est, cont)}; })
-    .sort((a,b)=>((a.c.razonSocial||a.c.productor||'')+(a.c.predio||'')+a.c.variedad).localeCompare((b.c.razonSocial||b.c.productor||'')+(b.c.predio||'')+b.c.variedad));
+    .sort((a,b)=>(prodDeU(a.c)+'|'+a.c.variedad+'|'+a.c.nombre).localeCompare(prodDeU(b.c)+'|'+b.c.variedad+'|'+b.c.nombre, 'es', {numeric:true}));
 }
 const rsDe = c => c.razonSocial || c.productor || '';
+const prodDeU = c => c.productor || c.razonSocial || 's/n';
+function filtradasUva(){
+  const pr = $('uvaFiltroProd').value, va = $('uvaFiltroVar').value;
+  return uvaFilas.filter(f=>(!pr || prodDeU(f.c)===pr) && (!va || f.c.variedad===va));
+}
+function opcionesFiltrosUva(){
+  const sp = $('uvaFiltroProd'), sv = $('uvaFiltroVar'), pp = sp.value, pv = sv.value;
+  const prods = [...new Set(uvaFilas.map(f=>prodDeU(f.c)))].sort();
+  sp.innerHTML = '<option value="">Todos los productores</option>' + prods.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('');
+  if(prods.includes(pp)) sp.value = pp;
+  const vars = [...new Set(uvaFilas.filter(f=>!sp.value || prodDeU(f.c)===sp.value).map(f=>f.c.variedad).filter(Boolean))].sort();
+  sv.innerHTML = '<option value="">Todas las variedades</option>' + vars.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('');
+  if(vars.includes(pv)) sv.value = pv;
+}
+let uvaVerPredio = false;
+try{ uvaVerPredio = localStorage.getItem('cf_uvaVerPredio')==='1'; }catch(e){}
 async function dibujarPlanillaUva(force){
-  uvaFilas = await datosPlanillaUva(force);
-  const sel = $('uvaFiltroRS'), prev = sel.value;
-  const rss = [...new Set(uvaFilas.map(f=>rsDe(f.c)).filter(Boolean))].sort();
-  sel.innerHTML = '<option value="">Todas las razones sociales</option>' + rss.map(r=>`<option value="${esc(r)}">${esc(r)}</option>`).join('');
-  if(rss.includes(prev)) sel.value = prev;
-  const filas = uvaFilas.filter(f=>!sel.value || rsDe(f.c)===sel.value);
-  if(!uvaFilas.length){ $('uvaTabla').innerHTML = '<div class="empty">No hay cuarteles de uva de mesa. Créalos en la pestaña Cuarteles.</div>'; $('uvaTotales').innerHTML=''; return; }
+  if(force !== null) uvaFilas = await datosPlanillaUva(force);
+  if(!uvaFilas.length){ $('uvaTabla').innerHTML = '<div class="empty">No hay cuarteles de uva de mesa. Créalos en la pestaña Cuarteles.</div>'; $('uvaTotales').innerHTML=''; $('uvaAviso').innerHTML=''; return; }
+  opcionesFiltrosUva();
+  $('uvaVerPredio').checked = uvaVerPredio;
+  const filas = filtradasUva();
   const inp = (id, campo, val, opt={}) => `<input class="uva-in${opt.cls?' '+opt.cls:''}" data-id="${id}" data-campo="${campo}" ${opt.texto?'type="text"':'type="number" step="any" inputmode="decimal"'} value="${esc(val??'')}" ${opt.ph?`placeholder="${esc(opt.ph)}"`:''} style="${opt.w?'width:'+opt.w+'px;':''}">`;
-  $('uvaTabla').innerHTML = `<table class="tabla-uva"><thead><tr>
-      <th>Razón social</th><th>CSG</th><th>Predio</th><th>Cuartel</th><th>Variedad</th><th>Año plant.</th><th>Dist. hileras (m)</th><th>Dist. plantas (m)</th><th>Plantas/ha</th><th>Superficie (ha)</th>
-      <th class="th-verde">Racimos/planta</th><th>Conformación<br><small>C · S · P</small></th><th class="th-amarillo">Peso prom. racimo (kg)</th><th>% Embalaje</th><th>Cjs/ha</th><th>Cajas totales</th><th>Cajas comprometidas</th><th>Diferencia</th>
-    </tr></thead><tbody>` +
-    filas.map(({c, est, cont, r})=>`<tr data-fila="${c.id}">
-      <td>${inp(c.id,'razonSocial',c.razonSocial,{texto:1, ph:c.productor||'', w:190})}</td>
-      <td>${inp(c.id,'csg',c.csg,{texto:1, w:80})}</td>
-      <td>${inp(c.id,'predio',c.predio,{texto:1, ph:'', w:170})}</td>
-      <td class="txt">${esc(c.nombre)}</td>
-      <td class="txt">${esc(c.variedad)}</td>
-      <td>${inp(c.id,'anioplant',c.anioplant,{w:66})}</td>
-      <td>${inp(c.id,'disthilera',c.disthilera,{w:60})}</td>
-      <td>${inp(c.id,'distplanta',c.distplanta,{w:60})}</td>
-      <td id="u-dens-${c.id}">${r.dens?fmt(r.dens,0):'—'}</td>
-      <td>${inp(c.id,'hectareas',c.hectareas,{w:66})}</td>
-      <td class="td-verde">${inp(c.id,'racimosManual',est.racimosManual,{ph: cont?fmt(cont.rpp,1):'', w:66})}<div class="uva-nota" id="u-racnota-${c.id}">${notaRacimos(r, cont)}</div></td>
+  const P = 'class="col-predio"';
+  const nCols = 15 + 6;
+  // agrupar por productor
+  const grupos = {};
+  filas.forEach(f=>{ (grupos[prodDeU(f.c)] = grupos[prodDeU(f.c)] || []).push(f); });
+  let cuerpo = '';
+  Object.keys(grupos).sort().forEach((prod, gi)=>{
+    cuerpo += `<tr class="uva-grupo"><td colspan="${nCols}" id="u-grupo-${gi}" data-prod="${esc(prod)}">${grupoHtml(prod, grupos[prod])}</td></tr>`;
+    cuerpo += grupos[prod].map(({c, est, cont, r})=>`<tr data-fila="${c.id}">
+      <td class="txt uva-cuartel"><b>${esc(c.nombre)}</b><small>${esc(c.variedad)}</small></td>
+      <td ${P}>${inp(c.id,'razonSocial',c.razonSocial,{texto:1, ph:c.productor||'', w:180})}</td>
+      <td ${P}>${inp(c.id,'csg',c.csg,{texto:1, w:76})}</td>
+      <td ${P}>${inp(c.id,'predio',c.predio,{texto:1, w:160})}</td>
+      <td ${P}>${inp(c.id,'anioplant',c.anioplant,{w:62})}</td>
+      <td ${P}>${inp(c.id,'disthilera',c.disthilera,{w:56})}</td>
+      <td ${P}>${inp(c.id,'distplanta',c.distplanta,{w:56})}</td>
+      <td>${inp(c.id,'hectareas',c.hectareas,{w:62})}</td>
+      <td id="u-dens-${c.id}" class="num">${r.dens?fmt(r.dens,0):'—'}</td>
+      <td class="td-verde">${inp(c.id,'racimosManual',est.racimosManual,{ph: cont?fmt(cont.rpp,1):'', w:62})}<div class="uva-nota" id="u-racnota-${c.id}">${notaRacimos(r, cont)}</div></td>
       <td class="uva-conf">${cont?RACIMO_CATS.map(k=>fmt((cont.pct[k]||0)*100,0)+'%').join(' · '):'—'}</td>
-      <td class="td-amarillo">${inp(c.id,'pesoRacimo',est.pesoRacimo,{w:70})}</td>
-      <td>${inp(c.id,'embalaje',est.embalaje,{ph:String(CFG_UVA.embalajeDef), w:56})}</td>
-      <td id="u-cjsha-${c.id}"><b>${r.cjsHa===null?'—':fmt(r.cjsHa,0)}</b></td>
-      <td id="u-cjstot-${c.id}"><b>${r.cjsTot===null?'—':fmt(r.cjsTot,0)}</b></td>
-      <td>${inp(c.id,'cajasComprometidas',est.cajasComprometidas,{w:84})}</td>
-      <td id="u-dif-${c.id}">${difHtml(r.dif)}</td>
-    </tr>`).join('') + '</tbody></table>';
+      <td class="td-amarillo">${inp(c.id,'pesoRacimo',est.pesoRacimo,{w:62})}</td>
+      <td>${inp(c.id,'embalaje',est.embalaje,{ph:String(CFG_UVA.embalajeDef), w:52})}</td>
+      <td id="u-cjsha-${c.id}" class="num"><b>${r.cjsHa===null?'—':fmt(r.cjsHa,0)}</b></td>
+      <td id="u-cjstot-${c.id}" class="num"><b>${r.cjsTot===null?'—':fmt(r.cjsTot,0)}</b></td>
+      <td>${inp(c.id,'cajasComprometidas',est.cajasComprometidas,{w:78})}</td>
+      <td id="u-dif-${c.id}" class="num">${difHtml(r.dif)}</td>
+    </tr>`).join('');
+  });
+  $('uvaTabla').innerHTML = `<table class="tabla-uva${uvaVerPredio?'':' sin-predio'}"><thead><tr>
+      <th>Cuartel / variedad</th><th ${P}>Razón social</th><th ${P}>CSG</th><th ${P}>Predio</th><th ${P}>Año plant.</th><th ${P}>Dist. hileras (m)</th><th ${P}>Dist. plantas (m)</th>
+      <th>Superficie (ha)</th><th>Plantas/ha</th><th class="th-verde">Racimos/planta</th><th>Conformación<br><small>C · S · P</small></th><th class="th-amarillo">Peso racimo (kg)</th><th>% Emb.</th>
+      <th>Cjs/ha</th><th>Cajas totales</th><th>Cajas compro&shy;metidas</th><th>Diferencia</th>
+    </tr></thead><tbody>${cuerpo || `<tr><td colspan="${nCols}"><div class="empty">Sin cuarteles para este filtro.</div></td></tr>`}</tbody></table>`;
   document.querySelectorAll('#uvaTabla .uva-in').forEach(i=>{ i.addEventListener('change', onCambioUva); i.addEventListener('focus', ()=>i.select()); });
   pintarTotalesUva(filas);
+}
+function grupoHtml(prod, fs){
+  const a = sumarUva(fs);
+  return `<span class="uva-grupo-nom">${esc(prod)}</span><span class="uva-grupo-det">${fs.length} cuartel(es) · ${fmt(a.ha,2)} ha · <b>${a.nCon?fmt(a.tot,0):'—'}</b> cajas${a.haCon?` · ${fmt(a.tot/a.haCon,0)} cajas/ha`:''}${a.nCon<fs.length?` · ${fs.length-a.nCon} sin cajas`:''}</span>`;
+}
+function sumarUva(fs){
+  const con = fs.filter(f=>f.r.cjsTot!==null);
+  return {ha: fs.reduce((s,f)=>s+(f.r.ha||0),0), haCon: con.reduce((s,f)=>s+(f.r.ha||0),0), tot: con.reduce((s,f)=>s+f.r.cjsTot,0),
+          comp: fs.reduce((s,f)=>s+(f.r.comp||0),0), nCon: con.length};
 }
 function notaRacimos(r, cont){
   if(r.racManual!==null) return cont ? `a mano · conteo ${fmt(cont.rpp,1)}` : 'a mano';
@@ -140,22 +172,23 @@ async function onCambioUva(e){
   }
   el.classList.toggle('uva-error', !ok);
   f.r = calcularFilaUva(f.c, f.est, f.cont);
-  $('u-dens-'+id).textContent = f.r.dens ? fmt(f.r.dens,0) : '—';
-  $('u-racnota-'+id).textContent = notaRacimos(f.r, f.cont);
-  $('u-cjsha-'+id).innerHTML = `<b>${f.r.cjsHa===null?'—':fmt(f.r.cjsHa,0)}</b>`;
-  $('u-cjstot-'+id).innerHTML = `<b>${f.r.cjsTot===null?'—':fmt(f.r.cjsTot,0)}</b>`;
-  $('u-dif-'+id).innerHTML = difHtml(f.r.dif);
-  pintarTotalesUva(uvaFilas.filter(x=>!$('uvaFiltroRS').value || rsDe(x.c)===$('uvaFiltroRS').value));
+  // la fila puede ya no estar en pantalla (cambió el filtro mientras se guardaba): el dato igual quedó guardado
+  const poner = (eid, html) => { const e = $(eid); if(e) e.innerHTML = html; };
+  poner('u-dens-'+id, f.r.dens ? fmt(f.r.dens,0) : '—');
+  poner('u-racnota-'+id, esc(notaRacimos(f.r, f.cont)));
+  poner('u-cjsha-'+id, `<b>${f.r.cjsHa===null?'—':fmt(f.r.cjsHa,0)}</b>`);
+  poner('u-cjstot-'+id, `<b>${f.r.cjsTot===null?'—':fmt(f.r.cjsTot,0)}</b>`);
+  poner('u-dif-'+id, difHtml(f.r.dif));
+  pintarTotalesUva(filtradasUva());
+  document.querySelectorAll('#uvaTabla .uva-grupo td').forEach(td=>{ const prod = td.dataset.prod; td.innerHTML = grupoHtml(prod, filtradasUva().filter(x=>prodDeU(x.c)===prod)); });
 }
 function pintarTotalesUva(filas){
-  const sum = k => filas.reduce((s,f)=>s+(f.r[k]||0),0);
-  const ha = sum('ha'), tot = sum('cjsTot'), comp = sum('comp');
-  const faltan = filas.filter(f=>f.r.cjsHa===null).length;
+  const a = sumarUva(filas);
+  const faltan = filas.length - a.nCon;
   const box = (v,l,big)=>`<div class="box${big?' big':''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
-  $('uvaTotales').innerHTML = box(fmt(ha,2),'hectáreas') + box(fmt(tot,0),'cajas totales',true) + box(ha?fmt(tot/ha,0):'—','cajas/ha promedio') +
-    box(fmt(comp,0),'cajas comprometidas') + box(difHtml(comp||tot ? tot-comp : null),'diferencia') +
-    '';
-  $('uvaAviso').innerHTML = faltan ? `<div class="note-box uva-aviso">${faltan} cuartel(es) sin cajas: falta racimos/planta, peso de racimo, % embalaje o distancias de plantación.</div>` : '';
+  $('uvaTotales').innerHTML = box(fmt(a.haCon,2)+(a.haCon<a.ha?`<small> de ${fmt(a.ha,2)}</small>`:''),'hectáreas con cajas') + box(a.nCon?fmt(a.tot,0):'—','cajas totales',true) +
+    box(a.haCon?fmt(a.tot/a.haCon,0):'—','cajas/ha promedio') + box(fmt(a.comp,0),'cajas comprometidas') + box(a.comp||a.nCon ? difHtml(a.tot-a.comp) : '—','diferencia');
+  $('uvaAviso').innerHTML = faltan ? `<div class="note-box uva-aviso">${faltan} de ${filas.length} cuartel(es) sin cajas: falta racimos/planta, peso de racimo o distancias de plantación. No suman en hectáreas ni en cajas/ha.</div>` : '';
 }
 
 /* ---------------- configuración ---------------- */
@@ -179,7 +212,7 @@ async function guardarConfigUva(){
 /* ---------------- Excel (con fórmulas, como la planilla) ---------------- */
 async function exportarPlanillaUva(){
   if(typeof ExcelJS==='undefined'){ alert('No se pudo cargar el generador de Excel. Revisa tu conexión.'); return; }
-  const filas = uvaFilas.filter(f=>!$('uvaFiltroRS').value || rsDe(f.c)===$('uvaFiltroRS').value);
+  const filas = filtradasUva();
   if(!filas.length){ alert('No hay cuarteles para exportar.'); return; }
   const wb = new ExcelJS.Workbook(); wb.creator = 'Frutea Group'; wb.created = new Date();
   const ws = wb.addWorksheet('Estimación uva', {views:[{state:'frozen', ySplit:4, xSplit:5}]});
@@ -234,7 +267,9 @@ async function exportarPlanillaUva(){
 }
 
 function initEstimacionUva(){
-  $('uvaFiltroRS').addEventListener('change', ()=>dibujarPlanillaUva(false));
+  $('uvaFiltroProd').addEventListener('change', ()=>dibujarPlanillaUva(null));
+  $('uvaFiltroVar').addEventListener('change', ()=>dibujarPlanillaUva(null));
+  $('uvaVerPredio').addEventListener('change', e=>{ uvaVerPredio = e.target.checked; try{ localStorage.setItem('cf_uvaVerPredio', uvaVerPredio?'1':'0'); }catch(_){} $('uvaTabla').querySelector('table')?.classList.toggle('sin-predio', !uvaVerPredio); });
   $('btnUvaExcel').addEventListener('click', exportarPlanillaUva);
   $('btnUvaRefrescar').addEventListener('click', ()=>dibujarPlanillaUva(true));
   $('btnUvaGuardarCfg').addEventListener('click', guardarConfigUva);
